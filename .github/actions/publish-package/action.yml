@@ -45,6 +45,7 @@ runs:
             exit 1
           fi
           echo "NODE_AUTH_TOKEN=$GH_PACKAGES_TOKEN" >> "$GITHUB_ENV"
+          echo "//npm.pkg.github.com/:_authToken=$GH_PACKAGES_TOKEN" >> "$HOME/.npmrc"
         fi
 
     - name: Setup Node
@@ -145,12 +146,43 @@ runs:
       shell: bash
       env:
         TAG: ${{ inputs.tag }}
+        TARGET: ${{ inputs.target }}
+        REGISTRY: ${{ inputs.registry }}
       run: |
         PACKAGE_NAME=$(node -p "require('./package.json').name")
         CURRENT_VERSION=$(node -p "require('./package.json').version")
 
-        ALL_VERSIONS=$(npm view "${PACKAGE_NAME}" versions --json 2>/dev/null || echo "[]")
-        ALL_VERSIONS="${ALL_VERSIONS:-[]}"
+        if [ "$REGISTRY" == "github.com" ]; then
+          CURRENT_REGISTRY_URL=https://npm.pkg.github.com
+          OTHER_REGISTRY_URL=https://registry.npmjs.org
+          if [ "$TARGET" == "opentok" ]; then
+            OTHER_PACKAGE_NAME=opentok-network-test-js
+          else
+            OTHER_PACKAGE_NAME="$PACKAGE_NAME"
+          fi
+        else
+          CURRENT_REGISTRY_URL=https://registry.npmjs.org
+          OTHER_REGISTRY_URL=https://npm.pkg.github.com
+          if [ "$TARGET" == "opentok" ]; then
+            OTHER_PACKAGE_NAME=@opentok/opentok-network-test-js
+          else
+            OTHER_PACKAGE_NAME="$PACKAGE_NAME"
+          fi
+        fi
+
+        CURRENT_VERSIONS=$(npm view "$PACKAGE_NAME" versions --json --registry "$CURRENT_REGISTRY_URL" 2>/dev/null || echo "[]")
+        OTHER_VERSIONS=$(npm view "$OTHER_PACKAGE_NAME" versions --json --registry "$OTHER_REGISTRY_URL" 2>/dev/null || echo "[]")
+        ALL_VERSIONS=$(CURRENT_VERSIONS="$CURRENT_VERSIONS" OTHER_VERSIONS="$OTHER_VERSIONS" node -e "
+          const parse = value => {
+            try {
+              const parsed = JSON.parse(value || '[]');
+              return Array.isArray(parsed) ? parsed : [parsed];
+            } catch {
+              return [];
+            }
+          };
+          console.log(JSON.stringify([...parse(process.env.CURRENT_VERSIONS), ...parse(process.env.OTHER_VERSIONS)]));
+        ")
 
         PRERELEASE_NUM=$(ALL_VERSIONS="$ALL_VERSIONS" BASE_VERSION="$CURRENT_VERSION" TAG_NAME="$TAG" node -e "
           const raw = JSON.parse(process.env.ALL_VERSIONS);
