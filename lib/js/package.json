@@ -1,7 +1,7 @@
 {
-  "name": "@opentok/opentok-network-test-js",
+  "name": "@vonage/video-client-network-test",
   "version": "5.1.7",
-  "description": "Precall network test for applications using the OpenTok platform.",
+  "description": "Precall network test for applications using the Vonage Video API platform.",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
@@ -35,15 +35,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/opentok/opentok-network-test-js.git"
+    "url": "git+https://github.com/Vonage/vonage-video-api-network-test.git"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com/",
     "access": "public"
   },
   "keywords": [
-    "tokbox",
-    "opentok",
+    "vonage",
+    "video",
     "network test",
     "connectivity",
     "webrtc"
@@ -54,9 +54,9 @@
   },
   "license": "Apache-2.0",
   "bugs": {
-    "url": "https://github.com/opentok/network-connectivity-js/issues"
+    "url": "https://github.com/Vonage/vonage-video-api-network-test/issues"
   },
-  "homepage": "https://github.com/opentok/network-connectivity-js#readme",
+  "homepage": "https://github.com/Vonage/vonage-video-api-network-test#readme",
   "dependencies": {
     "@opentok/opentok-solutions-logging": "^1.1.7",
     "axios": "^1.21.1"
@@ -64,11 +64,12 @@
   "devDependencies": {
     "@changesets/changelog-github": "^0.5.2",
     "@changesets/cli": "^2.31.1",
-    "@opentok/client": "^2.36.0",
     "@types/jasmine": "^6.0.0",
     "@types/node": "^26.6.4",
     "@typescript-eslint/eslint-plugin": "^7.6.0",
     "@typescript-eslint/parser": "^7.6.0",
+    "@vonage/client-sdk-video": "^2.36.0",
+    "@vonage/server-sdk": "^3.31.1",
     "dotenv": "^17.0.0",
     "eslint": "^8.44.0",
     "jasmine": "^6.0.0",
@@ -83,7 +84,6 @@
     "karma-safaritechpreview-launcher": "2.0.2",
     "karma-sourcemap-loader": "^0.4.0",
     "karma-webpack": "^5.0.0",
-    "opentok": "^2.24.2",
     "terser-webpack-plugin": "^5.3.9",
     "ts-loader": "^9.5.1",
     "typescript": "^6.0.3",

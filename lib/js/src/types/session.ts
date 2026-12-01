@@ -15,5 +15,5 @@ export type InitSessionOptions = {
 export interface SessionCredentials {
   sessionId: string;
   token: string;
-  apiKey: string;
+  applicationId: string;
 }
