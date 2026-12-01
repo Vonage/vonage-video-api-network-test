@@ -1,28 +1,29 @@
-# Vonage Video API Network Test
+# OpenTok Network Test
 
-[![license](https://img.shields.io/github/license/vonage/vonage-video-api-network-test.svg)](https://github.com/Vonage/vonage-video-api-network-test/blob/develop/CONTRIBUTING.md)
-[![npm](https://img.shields.io/npm/v/@vonage/video-client-network-test.svg)](https://www.npmjs.com/package/@vonage/video-client-network-test)
+[![Build Status](https://goo.gl/17JDLY)](https://travis-ci.com/opentok/opentok-network-test-js)
+[![license](https://img.shields.io/github/license/opentok/opentok-network-test-js.svg)](https://github.com/opentok/opentok-network-test-js/blob/master/CONTRIBUTING.md)
+[![npm](https://img.shields.io/npm/v/opentok-network-test-js.svg)](https://www.npmjs.com/package/opentok-network-test-js)
 
 This Node module lets you check network connectivity to resources and services required
-to use [Vonage Video API](https://www.vonage.com/communications-apis/video). Run this on a web client to get the following information:
+to use [OpenTok](https://tokbox.com). Run this on a web client to get the following information:
 
-* Whether the client will be able to succeed in connecting to a Vonage Video API session
+* Whether the client will be able to succeed in connecting to an OpenTok session
 
 * [MOS estimates](https://en.wikipedia.org/wiki/Mean_opinion_score) for the audio and video quality
   the client will experience
 
 * A recommended frame rate and resolution to use for publishing to a session
 
-For a sample that uses this module, see the [Vonage Video API Pre-call Test tool](https://tools.vonage.com/video/precall/).
+For a sample that uses this module, see the [OpenTok Pre-call Test tool](https://tools.vonage.com/video/precall/).
 
 ## Instalation
 
 ### NPM
 
-Install the package from [npmjs.com](https://www.npmjs.com/package/@vonage/video-client-network-test) without GitHub authentication:
+Install the package from [npmjs.com](https://www.npmjs.com/package/opentok-network-test-js) without GitHub authentication:
 
 ```
-$ npm install @vonage/video-client-network-test
+$ npm install opentok-network-test-js
 ```
 
 ### GitHub Packages
@@ -39,7 +40,7 @@ Add the following configuration to your project's `.npmrc` file or your user-lev
 
 ```
 //npm.pkg.github.com/:_authToken=YOUR_GITHUB_TOKEN
-@vonage:registry=https://npm.pkg.github.com
+@opentok:registry=https://npm.pkg.github.com
 ```
 
 Replace `YOUR_GITHUB_TOKEN` with your GitHub personal access token.
@@ -47,16 +48,16 @@ Replace `YOUR_GITHUB_TOKEN` with your GitHub personal access token.
 **3. Install the package**
 
 ```
-$ npm install @vonage/video-client-network-test
+$ npm install opentok-network-test-js
 ```
 
 For more information about working with GitHub Packages' NPM registry, see the [GitHub Packages documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry).
 
 ## Configuration
 
-After successful instalation, you have to load the Vonage Video API Network Test in your project. The module exports two objects:
+After successful instalation, you have to load the OpenTok Network Test in your project. The module exports two objects:
 
-* NetworkTest -- The class containing methods for testing your Vonage Video API connectivity and quality.
+* NetworkTest -- The class containing methods for testing your OpenTok connectivity and quality.
   This is the default export.
 
 * ErrorNames -- An object enumerating error name values
@@ -64,34 +65,34 @@ After successful instalation, you have to load the Vonage Video API Network Test
 Using CommonJS:
 
 ```javascript
-const NetworkTest = require('@vonage/video-client-network-test').default;
-const ErrorNames = require('@vonage/video-client-network-test').ErrorNames;
+const NetworkTest = require('opentok-network-test-js').default;
+const ErrorNames = require('opentok-network-test-js').ErrorNames;
 ```
 
 ... or ES6 ...
 
 ```javascript
-import NetworkTest, { ErrorNames } from '@vonage/video-client-network-test';
+import NetworkTest, { ErrorNames } from 'opentok-network-test-js';
 ```
 
-Load the Vonage Video web client SDK library. The network test requires a client SDK that supports `Session.connect.promise`, `Session.publish.promise`, and `Session.subscribe.promise`; `@vonage/client-sdk-video` 2.35.1 or later is required.
+Load the OpenTok.js library. The network test requires `Session.connect.promise`, `Session.publish.promise`, and `Session.subscribe.promise`; `@opentok/client` 2.36.0 or later is required.
 
-Instantiate an instance of the test object, passing in the Vonage Video web client SDK OT object and
-a configuration object. The configuration object contains an application ID for your app's
-Vonage Video web client SDK project, a session ID for a test session, and a token for that session:
+Instantiate an instance of the test object, passing in the OpenTok.js OT object and
+a configuration object. The configuration object contains an API key for your app's
+OpenTok.js project, a session ID for a test session, and a token for that session:
 
 ```javascript
-const videoNetworkTest = new NetworkTest(OT, {
-  applicationId: '123456', // Add the application ID for your Vonage Video API application here.
+const otNetworkTest = new NetworkTest(OT, {
+  apiKey: '123456', // Add the API key for your OpenTok application here.
   sessionId: '1_MX40NzIwMzJ-fjE1MDElGQkJJfn4', // Add a test session ID for that project
   token: 'eyJhbGciOiJSUzI1...' // Add a token for that session here
 });
 ```
 
-Use the [Vonage Video API server SDKs](https://developer.vonage.com/en/tools) to generate a
+Use the [OpenTok server SDKs](https://developer.vonage.com/en/tools) to generate a
 unique session ID for each client. This session ID is used for the network test, and it must
 be different than the session ID used for communication in the app. The test session must be
-a routed session -- one that uses the [Vonage Video API Media
+a routed session -- one that uses the [OpenTok Media
 Router](https://developer.vonage.com/en/video/guides/create-session#the-media-router-and-media-modes).
 Also generate a test token that has publish privileges.
 
@@ -99,12 +100,12 @@ Then run the test methods:
 
 ```javascript
 videoNetworkTest.testConnectivity().then((results) => {
-  console.log('Vonage Video API connectivity test results', results);
+  console.log('OpenTok connectivity test results', results);
   videoNetworkTest.testQuality(function updateCallback(stats) {
     console.log('intermediate testQuality stats', stats);
   }).then((results) => {
     // This function is called when the quality test is completed.
-    console.log('Vonage Video API quality results', results);
+    console.log('OpenTok quality results', results);
     let publisherSettings = {};
     if (results.video.reason) {
       console.log('Video not supported:', results.video.reason);
@@ -124,10 +125,10 @@ videoNetworkTest.testConnectivity().then((results) => {
       // Publish to the "real" session, using the publisherSettings object.
     }
   }).catch((error) => {
-    console.log('Vonage Video API quality test error', error);
+    console.log('OpenTok quality test error', error);
   });
 }).catch(function(error) {
-  console.log('Vonage Video API connectivity test error', error);
+  console.log('OpenTok connectivity test error', error);
 });
 ```
 
@@ -136,20 +137,20 @@ with `audioOnly` set to `true` into the constructor:
 
 ```javascript
 const sessionInfo = {
-  applicationId: '123456', // Add the application ID for your Vonage Video API application here.
+  apiKey: '123456', // Add the API key for your OpenTok application here.
   sessionId: '1_MX40NzIwMzJ-fjE1MDElGQkJJfn4', // Add a test session ID for that project
   token: 'eyJhbGciOiJSUzI1...' // Add a token for that session here
 }
 const options = {audioOnly: true};
-const videoNetworkTest = new NetworkTest(OT, sessionInfo, options);
+const otNetworkTest = new NetworkTest(OT, sessionInfo, options);
 
 videoNetworkTest.testQuality(function updateCallback(stats) {
   const currentStats = stats[stats.length - 1];
   console.log('testQuality stats', currentStats);
 }).then((results) => {
-  console.log('Vonage Video API quality results', results);
+  console.log('OpenTok quality results', results);
 }).catch((error) => {
-  console.log('Vonage Video API quality test error', error);
+  console.log('OpenTok quality test error', error);
 });
 ```
 
@@ -186,25 +187,25 @@ The OTNetworkTest NPM module includes three public methods:
 
 The `OTNetworkTest()` constructor includes the following parameters:
 
-* `ot` -- A reference to the Vonage Video web client SDK `OT` object. You must load Vonage Video web client SDK into the web page and pass the Vonage Video web client SDK `OT` into the `OTNetworkTest()` constructor.
+* `ot` -- A reference to the OpenTok.js `OT` object. You must load OpenTok.js into the web page and pass the OpenTok.js `OT` into the `OTNetworkTest()` constructor.
 
-  Note that you may load Vonage Video web client SDK from the 
-  [Vonage Video API server](https://unpkg.com/@vonage/client-sdk-video@2/dist/js/opentok.js) or via 
+  Note that you may load OpenTok.js from the
+  [OpenTok server](https://unpkg.com/@vonage/client-sdk-video@2/dist/js/opentok.js) or via
   [NPM](https://www.npmjs.com/package/@vonage/server-sdk).
 
   Passing the OT object into the `OTNetworkTest()` constructor ensures that the tests will
-  use the same version of Vonage Video API and the same Vonage Video API environment that will be used by the
-  main Vonage Video API session in your application.
+  use the same version of OpenTok and the same OpenTok environment that will be used by the
+  main OpenTok session in your application.
 
 * `sessionInfo` -- An object containing the following:
 
-  * `applicationId` -- The application ID corresponding to the Vonage Video API application the app uses.
+  * `apiKey` -- The API key corresponding to the OpenTok application the app uses.
 
   * `sessionId` -- A test session ID. This must be an ID for a different session than
      the one that your application will be used for communication. Generate a unique
      session ID for each client. This session ID is used for the network test, and it
      must be different than the session ID used for communication in the app.
-     The test session must be a routed session -- one that uses the [Vonage Video API Media
+     The test session must be a routed session -- one that uses the [OpenTok Media
      Router](https://developer.vonage.com/en/video/guides/create-session#the-media-router-and-media-modes).
 
      To test connectivity
@@ -241,8 +242,8 @@ The `OTNetworkTest()` constructor includes the following parameters:
     to be used by the test publisher. You can obtain a list of available devices,
     including audio input devices, by calling the `OT.getDevices()` method.
 
-    You may want to set this to have the Vonage Video API Network Test use the same device that
-    will be used in the real Vonage Video API session. This way, the test prompts the end user
+    You may want to set this to have the OpenTok Network Test use the same device that
+    will be used in the real OpenTok session. This way, the test prompts the end user
     to grant permission to the correct device. Note that changing the audio device may not
     influence the quality test score.
 
@@ -250,8 +251,8 @@ The `OTNetworkTest()` constructor includes the following parameters:
     to be used by the test publisher. You can obtain a list of available devices,
     including audio input devices, by calling the `OT.getDevices()` method.
 
-    You may want to set this to have the Vonage Video API Network Test use the same device that
-    will be used in the real Vonage Video API session. This way, the test prompts the end user
+    You may want to set this to have the OpenTok Network Test use the same device that
+    will be used in the real OpenTok session. This way, the test prompts the end user
     to grant permission to the correct device. Note that changing the video device may not
     influence the quality test score.
   
@@ -263,14 +264,14 @@ The `OTNetworkTest()` constructor includes the following parameters:
 	  * `iceConfig ` (Object) -- This feature is part of the configurable TURN add-on feature.
 
   * `proxyServerUrl` (String) -- (Optional) Set this to the proxy server URL 
-    you use in the Vonage Video API client SDKs (for example, when calling `OT.setProxyUrl()`
-    in the Vonage Video web client SDK). For more information, please check the 
+    you use in the OpenTok client SDKs (for example, when calling `OT.setProxyUrl()`
+    in the OpenTok.js). For more information, please check the
     [IP Proxy Documentation](https://developer.vonage.com/en/video/guides/ip-proxy).
 
   * `scalableVideo` (Boolean) -- (Optional) Whether to use
     [scalable video](https://developer.vonage.com/en/video/guides/scalable-video)
     (`true`) or not (`false`, the default). Disabling scalable video
-    was added in Vonage Video web client SDK version 2.24.7.
+    was added in OpenTok.js version 2.24.7.
 
   * `fullHd` (Boolean) -- (Optional) Allows publishing with a resolution of 1920x1080 (1080p).
     If the camera does not support 1920x1080 resolution, the `OTNetworkTest.testConnectivity()` method
@@ -283,7 +284,7 @@ the `ErrorNames` object (see [ErrorNames](#errornames)). For example:
 
 ```javascript
 try {
-  const videoNetworkTest = new NetworkTest(OT, sessionInfo);
+  const otNetworkTest = new NetworkTest(OT, sessionInfo);
 } catch (error) {
   switch (error.name) {
     case ErrorNames.MISSING_OPENTOK_INSTANCE:
@@ -292,7 +293,7 @@ try {
     case ErrorNames.INCOMPLETE_SESSON_CREDENTIALS:
     case ErrorNames.MISSING_SESSON_CREDENTIALS:
     case ErrorNames.INVALID_SESSON_CREDENTIALS:
-      console.error('Missing or invalid Vonage Video API session credentials.');
+      console.error('Missing or invalid OpenTok session credentials.');
       break;
     default:
       console.error('Unknown error .');
@@ -302,11 +303,11 @@ try {
 
 ### OTNetworkTest.testConnectivity()
 
-This method checks to see if the client can connect to Vonage Video API servers. The method returns
+This method checks to see if the client can connect to OpenTok servers. The method returns
 a Promise that is resolved when all connectivity checks pass and rejected if any of them fail.
 In both cases the promise value is a `results` object that has the following two properties:
 
-* `success` (Boolean) -- `true` if connectivity to Vonage Video API servers succeeded; `false` if
+* `success` (Boolean) -- `true` if connectivity to OpenTok servers succeeded; `false` if
   any connectivity test failed.
 
 * `failedTests` (Array) -- If connectivity failed, this array contains an object for each
@@ -314,22 +315,22 @@ In both cases the promise value is a `results` object that has the following two
 
   * `type` -- A sting defining the failure type. It will be set to one of the following values:
 
-    * `'api'` -- The test could not connect to the Vonage Video API server. Connection to this
-    server is required to connect to a Vonage Video API session.
+    * `'api'` -- The test could not connect to the OpenTok server. Connection to this
+    server is required to connect to a OpenTok session.
 
-    * `'messaging'` -- The test could not establish a connection to the Vonage Video API messaging WebSocket.
-    This connection is required to connect to an Vonage Video API session. In addition to other causes
+    * `'messaging'` -- The test could not establish a connection to the OpenTok messaging WebSocket.
+    This connection is required to connect to an OpenTok session. In addition to other causes
     for WebSocket connectivity failures, this failure type will occur if you pass an invalid
-    Vonage Video API application ID, session ID, or token into the `OTNetworkTest()` constructor.
+    OpenTok API key, session ID, or token into the `OTNetworkTest()` constructor.
 
-    * `'media'` -- The test could not connect to the Vonage Video API Media Router. If your app uses
-    a routed session, it will not succeed in using Vonage Video API. However, if your app uses
-    a relayed session, the client *may* still succeed in using the Vonage Video API session, although
+    * `'media'` -- The test could not connect to the OpenTok Media Router. If your app uses
+    a routed session, it will not succeed in using OpenTok. However, if your app uses
+    a relayed session, the client *may* still succeed in using the OpenTok session, although
     it may fail if the relayed session requires use of a TURN server.
 
-    * `'logging'` -- The test could not connect to the Vonage Video API logging server. The Vonage Video web client SDK library periodically logs data (such as video and audio quality) to this server. The client
-    can still connect to a Vonage Video API session, however Vonage will not collect data that may help
-    you debug issues with the session, using tools like [Vonage Video API
+    * `'logging'` -- The test could not connect to the OpenTok logging server. The OpenTok.js library periodically logs data (such as video and audio quality) to this server. The client
+    can still connect to a OpenTok session, however Vonage will not collect data that may help
+    you debug issues with the session, using tools like [OpenTok
     Inspector](https://tools.vonage.com/video/inspector/).
 
   * `error` -- An object defining the reason for the type of failure. This object includes
@@ -363,7 +364,7 @@ In both cases the promise value is a `results` object that has the following two
 
 ### OTNetworkTest.testQuality(updateCallback)
 
-This function runs a test publisher (using the application ID, session ID and token provided in the constructor). Based on the measured video bitrate, audio bitrate, and the audio packet loss for the published stream, it provides the following results:
+This function runs a test publisher (using the API key, session ID and token provided in the constructor). Based on the measured video bitrate, audio bitrate, and the audio packet loss for the published stream, it provides the following results:
 
 * Whether audio and video are supported and a reason why they aren't supported (if they aren't).
 
@@ -414,7 +415,7 @@ audio-video test), the property is set to `'audio-only'`.
 
 Pass in a `null` value if you do not want to register an `updateCallback` function.
 
-Update: We advise using `'bytesSent'` to provide a more accurate result, especially if scalable video is enabled for the application ID.
+Update: We advise using `'bytesSent'` to provide a more accurate result, especially if scalable video is enabled for the API key.
 
 #### Promise returned
 
@@ -537,8 +538,8 @@ an error object (against the values defined in `ErrorNames`) to determine the ty
 
 | Error.name property set to this property of ErrorNames | Description |
 | ------------------------------------------------------------------ | ----------- |
-|   `MISSING_OPENTOK_INSTANCE` | An instance of OT, the Vonage Video web client SDK, was not passed into the constructor. |
-|   `INCOMPLETE_SESSON_CREDENTIALS` | The sessionInfo object passed into the constructor did not include an `applicationId`, `sessionId`,  or `token` object. |
+|   `MISSING_OPENTOK_INSTANCE` | An instance of OT, the OpenTok.js, was not passed into the constructor. |
+|   `INCOMPLETE_SESSON_CREDENTIALS` | The sessionInfo object passed into the constructor did not include an `apiKey`, `sessionId`,  or `token` object. |
 |   `MISSING_SESSON_CREDENTIALS` | No sessionInfo object was passed into the constructor. | 
 
 #### testConnectivity() errors
@@ -550,11 +551,11 @@ property set to one of the following:
 
 | Error.name property set to this property of ErrorNames | Description |
 | -------------------------------------------------------------- | ----------- |
-|   `API_CONNECTIVITY_ERROR` | The test failed to connect to Vonage Video API Server. | 
-|   `CONNECT_TO_SESSION_ERROR` | The test failed to connect to the test Vonage Video API session due to a network error. | 
-|   `CONNECT_TO_SESSION_TOKEN_ERROR` | The test failed to connect to the test Vonage Video API session due to an invalid token. | 
-|   `CONNECT_TO_SESSION_ID_ERROR` | The test failed to connect to the test Vonage Video API session due to an invalid session ID. | 
-|   `CONNECT_TO_SESSION_NETWORK_ERROR` | The test failed to connect to the test Vonage Video API session due to a network error. | 
+|   `API_CONNECTIVITY_ERROR` | The test failed to connect to OpenTok Server. |
+|   `CONNECT_TO_SESSION_ERROR` | The test failed to connect to the test OpenTok session due to a network error. |
+|   `CONNECT_TO_SESSION_TOKEN_ERROR` | The test failed to connect to the test OpenTok session due to an invalid token. |
+|   `CONNECT_TO_SESSION_ID_ERROR` | The test failed to connect to the test OpenTok session due to an invalid session ID. |
+|   `CONNECT_TO_SESSION_NETWORK_ERROR` | The test failed to connect to the test OpenTok session due to a network error. |
 |   `FAILED_TO_OBTAIN_MEDIA_DEVICES` | The test failed to obtain media devices (a camera or microphone). | 
 |   `NO_AUDIO_CAPTURE_DEVICES` | The browser cannot access a microphone. | 
 |   `NO_VIDEO_CAPTURE_DEVICES` | The browser cannot access a camera. | 
@@ -565,8 +566,8 @@ property set to one of the following:
 |   `PUBLISH_TO_SESSION_PERMISSION_OR_TIMEOUT_ERROR` | The test failed to publish to the test session due a permissions error or timeout. | 
 |   `PUBLISH_TO_SESSION_NETWORK_ERROR` | The test failed to publish to the test session due a network error. | 
 |   `SUBSCRIBE_TO_SESSION_ERROR` | The test encountered an unknown error while attempting to subscribe to a test stream. | 
-|   `LOGGING_SERVER_CONNECTION_ERROR` | The test failed to connect to the Vonage Video API logging server. | 
-|   `CONNECTIVITY_TEST_ABORTED` | The test was stopped by calling `stop()` before it finished. | 
+|   `LOGGING_SERVER_CONNECTION_ERROR` | The test failed to connect to the OpenTok logging server. |
+|   `CONNECTIVITY_TEST_ABORTED` | The test was stopped by calling `stop()` before it finished. |
 
 #### testQuality() errors
 
@@ -577,10 +578,10 @@ method has a `name` property set to one of the following:
 | -------------------------------------------------------------- | ----------- |
 |   `INVALID_ON_UPDATE_CALLBACK` | The `updateCallback` parameter is invalid. It must be a function that accepts a single parameter. |
 |   `UNSUPPORTED_BROWSER`  | The test is running on an unsupported browser (see [Supported browsers](#supported-browsers)). | 
-|   `CONNECT_TO_SESSION_ERROR` | The test failed to connect to the test Vonage Video API session due to a network error. | 
-|   `CONNECT_TO_SESSION_TOKEN_ERROR` | The test failed to connect to the test Vonage Video API session due to an invalid token. | 
-|   `CONNECT_TO_SESSION_ID_ERROR` | The test failed to connect to the test Vonage Video API session due to an invalid session ID. | 
-|   `CONNECT_TO_SESSION_NETWORK_ERROR` | The test failed to connect to the test Vonage Video API session due to a network error. | 
+|   `CONNECT_TO_SESSION_ERROR` | The test failed to connect to the test OpenTok session due to a network error. |
+|   `CONNECT_TO_SESSION_TOKEN_ERROR` | The test failed to connect to the test OpenTok session due to an invalid token. |
+|   `CONNECT_TO_SESSION_ID_ERROR` | The test failed to connect to the test OpenTok session due to an invalid session ID. |
+|   `CONNECT_TO_SESSION_NETWORK_ERROR` | The test failed to connect to the test OpenTok session due to a network error. |
 |   `FAILED_TO_OBTAIN_MEDIA_DEVICES` | The test failed to obtain media devices (a camera or microphone). | 
 |   `NO_AUDIO_CAPTURE_DEVICES` | The browser cannot access a microphone. | 
 |   `NO_VIDEO_CAPTURE_DEVICES` | The browser cannot access a camera. | 
@@ -616,8 +617,8 @@ limit the range of scores from 1.0 to 4.5.
 | 1.7 - 2.39 | Poor      |
 | 1.0 - 1.69 | Bad       |
 
-*Note:* The audio MOS estimate is less accurate when using Vonage Video web client SDK version 2.17.5 or lower
-or on Chrome version 57 or lower, because the Vonage Video API Network Test cannot access the round-trip time
+*Note:* The audio MOS estimate is less accurate when using OpenTok.js version 2.17.5 or lower
+or on Chrome version 57 or lower, because the OpenTok Network Test cannot access the round-trip time
 for audio, which is factored into the MOS calculation.
 
 ## Building the module

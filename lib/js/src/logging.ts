@@ -4,11 +4,11 @@ import { SessionCredentials } from './types/session';
 export default function addSessionInfo(
   otLogging: OTKLogger,
   session: OT.Session,
-  { applicationId, sessionId }: SessionCredentials,
+  { apiKey, sessionId }: SessionCredentials,
 ): void {
   const connectionId = session.connection?.connectionId;
   if (!connectionId) {
     return;
   }
-  otLogging.addSessionInfo({ sessionId, connectionId, partnerId: applicationId });
+  otLogging.addSessionInfo({ sessionId, connectionId, partnerId: apiKey });
 }

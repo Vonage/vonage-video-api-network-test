@@ -614,21 +614,7 @@ index cce62ef..b00fd4f 100644
      super(message || defaultMessage, name || ErrorNames.MEDIA_DEVICE_ERROR);
    }
  }
-@@ -140,6 +140,13 @@ export class MediaAccessRevokedError extends PublishToSessionError {
-   }
- }
- 
-+export class MediaAccessRevokedError extends PublishToSessionError {
-+  constructor() {
-+    super('Media access was revoked during the connectivity test.',
-+      ErrorNames.MEDIA_ACCESS_REVOKED_ERROR);
-+  }
-+}
-+
- /**
-  * Subscribing Errors
-  */
-@@ -155,7 +162,7 @@ export class SubscribeToSessionError extends ConnectivityError {
+@@ -155,7 +155,7 @@ export class SubscribeToSessionError extends ConnectivityError {
   */
  export class LoggingServerConnectionError extends ConnectivityError {
    constructor(){

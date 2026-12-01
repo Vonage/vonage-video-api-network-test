@@ -142,11 +142,11 @@ export function stopConnectivityTest() {
 }
 
 /**
- * Attempt to connect to the Vonage Video API session
+ * Attempt to connect to the OpenTok session
  */
 async function connectToSession(
   OTInstance: typeof OT,
-  { applicationId, sessionId, token }: SessionCredentials,
+  { apiKey, sessionId, token }: SessionCredentials,
   resources: Resources,
   options?: NetworkTestOptions,
 ): Promise<OT.Session> {
@@ -157,7 +157,7 @@ async function connectToSession(
       sessionOptions.proxyUrl = options.proxyServerUrl;
     }
   }
-  const session = OTInstance.initSession(applicationId, sessionId, sessionOptions);
+  const session = OTInstance.initSession(apiKey, sessionId, sessionOptions);
   resources.session = session;
   try {
     await session.connect.promise(token);
@@ -329,7 +329,7 @@ async function checkSubscribeToSession(
 }
 
 /**
- * Attempt to connect to the Vonage client logging server
+ * Attempt to connect to the OpenTok logging server
  */
 function checkLoggingServer(OTInstance: typeof OT, options?: NetworkTestOptions): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -373,7 +373,7 @@ async function runConnectivityChecks({
 }
 
 /**
- * This method checks to see if the client can connect to Vonage Video API servers required for using Vonage Video API
+ * This method checks to see if the client can connect to TokBox servers required for using OpenTok
  */
 export function testConnectivity(
   OTInstance: typeof OT,

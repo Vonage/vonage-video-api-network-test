@@ -5,7 +5,7 @@ import { InvalidOnUpdateCallback } from '../src/errors';
 import { SessionCredentials } from '../src/types/session';
 
 const credentials: SessionCredentials = {
-  applicationId: 'application-id',
+  apiKey: 'application-id',
   sessionId: 'session-id',
   token: 'token',
 };
@@ -28,7 +28,7 @@ describe('solutions logging integration', () => {
     expect(logger.addSessionInfo).toHaveBeenCalledWith({
       sessionId: credentials.sessionId,
       connectionId: 'connection-id',
-      partnerId: credentials.applicationId,
+      partnerId: credentials.apiKey,
     });
   });
 
