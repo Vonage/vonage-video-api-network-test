@@ -15,6 +15,10 @@ inputs:
     description: 'Additional tag to append to the version and use as the dist-tag (e.g., alpha → 1.2.3-alpha). Leave empty to publish the version as-is with the "latest" dist-tag.'
     required: false
     default: ''
+  version:
+    description: 'Resolved package version to publish. Leave empty to calculate from registry state.'
+    required: false
+    default: ''
   node_version:
     description: 'Node.js version to use (e.g. 24.x)'
     required: true
@@ -148,7 +152,13 @@ runs:
         TAG: ${{ inputs.tag }}
         TARGET: ${{ inputs.target }}
         REGISTRY: ${{ inputs.registry }}
+        VERSION: ${{ inputs.version }}
       run: |
+        if [ -n "$VERSION" ]; then
+          npm pkg set version="$VERSION"
+          exit 0
+        fi
+
         PACKAGE_NAME=$(node -p "require('./package.json').name")
         CURRENT_VERSION=$(node -p "require('./package.json').version")
 
