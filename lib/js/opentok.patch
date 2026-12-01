@@ -1,14 +1,13 @@
 diff --git a/lib/js/README.md b/lib/js/README.md
-index 8828d22..7b7482e 100644
+index f7d4cd8..8920285 100644
 --- a/lib/js/README.md
 +++ b/lib/js/README.md
-@@ -1,19 +1,20 @@
+@@ -1,28 +1,29 @@
 -# Vonage Video API Network Test
--
++# OpenTok Network Test
+ 
 -[![license](https://img.shields.io/github/license/vonage/vonage-video-api-network-test.svg)](https://github.com/Vonage/vonage-video-api-network-test/blob/develop/CONTRIBUTING.md)
 -[![npm](https://img.shields.io/npm/v/@vonage/video-client-network-test.svg)](https://www.npmjs.com/package/@vonage/video-client-network-test)
-+# OpenTok Network Test
-+
 +[![Build Status](https://goo.gl/17JDLY)](https://travis-ci.com/opentok/opentok-network-test-js)
 +[![license](https://img.shields.io/github/license/opentok/opentok-network-test-js.svg)](https://github.com/opentok/opentok-network-test-js/blob/master/CONTRIBUTING.md)
 +[![npm](https://img.shields.io/npm/v/opentok-network-test-js.svg)](https://www.npmjs.com/package/opentok-network-test-js)
@@ -30,8 +29,10 @@ index 8828d22..7b7482e 100644
  
  ## Instalation
  
-@@ -22,14 +25,14 @@ For a sample that uses this module, see the [Vonage Video API Pre-call Test tool
- You can install the package from npm registry using this command:
+ ### NPM
+ 
+-Install the package from [npmjs.com](https://www.npmjs.com/package/@vonage/video-client-network-test) without GitHub authentication:
++Install the package from [npmjs.com](https://www.npmjs.com/package/opentok-network-test-js) without GitHub authentication:
  
  ```
 -$ npm install @vonage/video-client-network-test
@@ -39,27 +40,22 @@ index 8828d22..7b7482e 100644
  ```
  
  ### GitHub Packages
+@@ -39,7 +40,7 @@ Add the following configuration to your project's `.npmrc` file or your user-lev
  
--On top of npm registry, `@vonage/video-client-network-test` is published to [Github Packages](https://github.com/orgs/Vonage/packages/npm/package/video-client-network-test).
-+On top of npm registry, `opentok-network-test-js` is published to [Github Packages](https://github.com/orgs/Vonage/packages/npm/package/video-client-network-test).
+ ```
+ //npm.pkg.github.com/:_authToken=YOUR_GITHUB_TOKEN
+-@vonage:registry=https://npm.pkg.github.com
++@opentok:registry=https://npm.pkg.github.com
+ ```
  
--To install `@vonage/video-client-network-test` from GitHub Packages' NPM registry, you need to configure npm to authenticate with GitHub:
-+To install `opentok-network-test-js` from GitHub Packages' NPM registry, you need to configure npm to authenticate with GitHub:
- 
- **1. Create a GitHub Personal Access Token (PAT)**
- 
-@@ -51,20 +54,20 @@ Replace `YOUR_GITHUB_TOKEN` with your GitHub personal access token.
- Once configured, you can use standard `npm install` command to install the package.
+ Replace `YOUR_GITHUB_TOKEN` with your GitHub personal access token.
+@@ -47,16 +48,16 @@ Replace `YOUR_GITHUB_TOKEN` with your GitHub personal access token.
+ **3. Install the package**
  
  ```
 -$ npm install @vonage/video-client-network-test
 +$ npm install opentok-network-test-js
  ```
- 
- #### Note on Package Availability
- 
--Both the traditional npm registry and GitHub Packages registry are kept in sync. You can choose either distribution method based on your organization's package management preferences. The traditional npm installation method (via `npm install @vonage/video-client-network-test` from the default registry) remains fully supported and requires no additional configuration.
-+Both the traditional npm registry and GitHub Packages registry are kept in sync. You can choose either distribution method based on your organization's package management preferences. The traditional npm installation method (via `npm install opentok-network-test-js` from the default registry) remains fully supported and requires no additional configuration.
  
  For more information about working with GitHub Packages' NPM registry, see the [GitHub Packages documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry).
  
@@ -73,7 +69,7 @@ index 8828d22..7b7482e 100644
    This is the default export.
  
  * ErrorNames -- An object enumerating error name values
-@@ -72,34 +75,34 @@ After successful instalation, you have to load the Vonage Video API Network Test
+@@ -64,34 +65,34 @@ After successful instalation, you have to load the Vonage Video API Network Test
  Using CommonJS:
  
  ```javascript
@@ -90,8 +86,8 @@ index 8828d22..7b7482e 100644
 +import NetworkTest, { ErrorNames } from 'opentok-network-test-js';
  ```
  
--Load the Vonage Video web client SDK library.
-+Load the OpenTok.js library.
+-Load the Vonage Video web client SDK library. The network test requires a client SDK that supports `Session.connect.promise`, `Session.publish.promise`, and `Session.subscribe.promise`; `@vonage/client-sdk-video` 2.35.1 or later is required.
++Load the OpenTok.js library. The network test requires `Session.connect.promise`, `Session.publish.promise`, and `Session.subscribe.promise`; `@opentok/client` 2.36.0 or later is required.
  
 -Instantiate an instance of the test object, passing in the Vonage Video web client SDK OT object and
 -a configuration object. The configuration object contains an application ID for your app's
@@ -119,7 +115,7 @@ index 8828d22..7b7482e 100644
  Router](https://developer.vonage.com/en/video/guides/create-session#the-media-router-and-media-modes).
  Also generate a test token that has publish privileges.
  
-@@ -107,12 +110,12 @@ Then run the test methods:
+@@ -99,12 +100,12 @@ Then run the test methods:
  
  ```javascript
  videoNetworkTest.testConnectivity().then((results) => {
@@ -134,7 +130,7 @@ index 8828d22..7b7482e 100644
      let publisherSettings = {};
      if (results.video.reason) {
        console.log('Video not supported:', results.video.reason);
-@@ -132,10 +135,10 @@ videoNetworkTest.testConnectivity().then((results) => {
+@@ -124,10 +125,10 @@ videoNetworkTest.testConnectivity().then((results) => {
        // Publish to the "real" session, using the publisherSettings object.
      }
    }).catch((error) => {
@@ -147,7 +143,7 @@ index 8828d22..7b7482e 100644
  });
  ```
  
-@@ -144,20 +147,20 @@ with `audioOnly` set to `true` into the constructor:
+@@ -136,20 +137,20 @@ with `audioOnly` set to `true` into the constructor:
  
  ```javascript
  const sessionInfo = {
@@ -172,7 +168,7 @@ index 8828d22..7b7482e 100644
  });
  ```
  
-@@ -194,25 +197,25 @@ The OTNetworkTest NPM module includes three public methods:
+@@ -186,25 +187,25 @@ The OTNetworkTest NPM module includes three public methods:
  
  The `OTNetworkTest()` constructor includes the following parameters:
  
@@ -205,7 +201,7 @@ index 8828d22..7b7482e 100644
       Router](https://developer.vonage.com/en/video/guides/create-session#the-media-router-and-media-modes).
  
       To test connectivity
-@@ -249,8 +252,8 @@ The `OTNetworkTest()` constructor includes the following parameters:
+@@ -241,8 +242,8 @@ The `OTNetworkTest()` constructor includes the following parameters:
      to be used by the test publisher. You can obtain a list of available devices,
      including audio input devices, by calling the `OT.getDevices()` method.
  
@@ -216,7 +212,7 @@ index 8828d22..7b7482e 100644
      to grant permission to the correct device. Note that changing the audio device may not
      influence the quality test score.
  
-@@ -258,8 +261,8 @@ The `OTNetworkTest()` constructor includes the following parameters:
+@@ -250,8 +251,8 @@ The `OTNetworkTest()` constructor includes the following parameters:
      to be used by the test publisher. You can obtain a list of available devices,
      including audio input devices, by calling the `OT.getDevices()` method.
  
@@ -227,7 +223,7 @@ index 8828d22..7b7482e 100644
      to grant permission to the correct device. Note that changing the video device may not
      influence the quality test score.
    
-@@ -271,14 +274,14 @@ The `OTNetworkTest()` constructor includes the following parameters:
+@@ -263,14 +264,14 @@ The `OTNetworkTest()` constructor includes the following parameters:
  	  * `iceConfig ` (Object) -- This feature is part of the configurable TURN add-on feature.
  
    * `proxyServerUrl` (String) -- (Optional) Set this to the proxy server URL 
@@ -245,7 +241,7 @@ index 8828d22..7b7482e 100644
  
    * `fullHd` (Boolean) -- (Optional) Allows publishing with a resolution of 1920x1080 (1080p).
      If the camera does not support 1920x1080 resolution, the `OTNetworkTest.testConnectivity()` method
-@@ -291,7 +294,7 @@ the `ErrorNames` object (see [ErrorNames](#errornames)). For example:
+@@ -283,7 +284,7 @@ the `ErrorNames` object (see [ErrorNames](#errornames)). For example:
  
  ```javascript
  try {
@@ -254,7 +250,7 @@ index 8828d22..7b7482e 100644
  } catch (error) {
    switch (error.name) {
      case ErrorNames.MISSING_OPENTOK_INSTANCE:
-@@ -300,7 +303,7 @@ try {
+@@ -292,7 +293,7 @@ try {
      case ErrorNames.INCOMPLETE_SESSON_CREDENTIALS:
      case ErrorNames.MISSING_SESSON_CREDENTIALS:
      case ErrorNames.INVALID_SESSON_CREDENTIALS:
@@ -263,21 +259,21 @@ index 8828d22..7b7482e 100644
        break;
      default:
        console.error('Unknown error .');
-@@ -310,11 +313,11 @@ try {
+@@ -302,11 +303,11 @@ try {
  
  ### OTNetworkTest.testConnectivity()
  
 -This method checks to see if the client can connect to Vonage Video API servers. The method returns
 +This method checks to see if the client can connect to OpenTok servers. The method returns
- a Promise that is resolved when the connectivity check completes. The promise is resolved
- with a `results` object that has the following two properties:
+ a Promise that is resolved when all connectivity checks pass and rejected if any of them fail.
+ In both cases the promise value is a `results` object that has the following two properties:
  
 -* `success` (Boolean) -- `true` if connectivity to Vonage Video API servers succeeded; `false` if
 +* `success` (Boolean) -- `true` if connectivity to OpenTok servers succeeded; `false` if
    any connectivity test failed.
  
  * `failedTests` (Array) -- If connectivity failed, this array contains an object for each
-@@ -322,22 +325,22 @@ with a `results` object that has the following two properties:
+@@ -314,22 +315,22 @@ In both cases the promise value is a `results` object that has the following two
  
    * `type` -- A sting defining the failure type. It will be set to one of the following values:
  
@@ -311,7 +307,7 @@ index 8828d22..7b7482e 100644
      Inspector](https://tools.vonage.com/video/inspector/).
  
    * `error` -- An object defining the reason for the type of failure. This object includes
-@@ -371,7 +374,7 @@ with a `results` object that has the following two properties:
+@@ -363,7 +364,7 @@ In both cases the promise value is a `results` object that has the following two
  
  ### OTNetworkTest.testQuality(updateCallback)
  
@@ -320,7 +316,7 @@ index 8828d22..7b7482e 100644
  
  * Whether audio and video are supported and a reason why they aren't supported (if they aren't).
  
-@@ -422,7 +425,7 @@ audio-video test), the property is set to `'audio-only'`.
+@@ -414,7 +415,7 @@ audio-video test), the property is set to `'audio-only'`.
  
  Pass in a `null` value if you do not want to register an `updateCallback` function.
  
@@ -329,7 +325,7 @@ index 8828d22..7b7482e 100644
  
  #### Promise returned
  
-@@ -538,8 +541,8 @@ an error object (against the values defined in `ErrorNames`) to determine the ty
+@@ -537,8 +538,8 @@ an error object (against the values defined in `ErrorNames`) to determine the ty
  
  | Error.name property set to this property of ErrorNames | Description |
  | ------------------------------------------------------------------ | ----------- |
@@ -340,7 +336,7 @@ index 8828d22..7b7482e 100644
  |   `MISSING_SESSON_CREDENTIALS` | No sessionInfo object was passed into the constructor. | 
  
  #### testConnectivity() errors
-@@ -551,11 +554,11 @@ the following:
+@@ -550,11 +551,11 @@ property set to one of the following:
  
  | Error.name property set to this property of ErrorNames | Description |
  | -------------------------------------------------------------- | ----------- |
@@ -357,16 +353,18 @@ index 8828d22..7b7482e 100644
  |   `FAILED_TO_OBTAIN_MEDIA_DEVICES` | The test failed to obtain media devices (a camera or microphone). | 
  |   `NO_AUDIO_CAPTURE_DEVICES` | The browser cannot access a microphone. | 
  |   `NO_VIDEO_CAPTURE_DEVICES` | The browser cannot access a camera. | 
-@@ -566,7 +569,7 @@ the following:
+@@ -565,8 +566,8 @@ property set to one of the following:
  |   `PUBLISH_TO_SESSION_PERMISSION_OR_TIMEOUT_ERROR` | The test failed to publish to the test session due a permissions error or timeout. | 
  |   `PUBLISH_TO_SESSION_NETWORK_ERROR` | The test failed to publish to the test session due a network error. | 
  |   `SUBSCRIBE_TO_SESSION_ERROR` | The test encountered an unknown error while attempting to subscribe to a test stream. | 
 -|   `LOGGING_SERVER_CONNECTION_ERROR` | The test failed to connect to the Vonage Video API logging server. | 
+-|   `CONNECTIVITY_TEST_ABORTED` | The test was stopped by calling `stop()` before it finished. | 
 +|   `LOGGING_SERVER_CONNECTION_ERROR` | The test failed to connect to the OpenTok logging server. |
++|   `CONNECTIVITY_TEST_ABORTED` | The test was stopped by calling `stop()` before it finished. |
  
  #### testQuality() errors
  
-@@ -577,10 +580,10 @@ method has a `name` property set to one of the following:
+@@ -577,10 +578,10 @@ method has a `name` property set to one of the following:
  | -------------------------------------------------------------- | ----------- |
  |   `INVALID_ON_UPDATE_CALLBACK` | The `updateCallback` parameter is invalid. It must be a function that accepts a single parameter. |
  |   `UNSUPPORTED_BROWSER`  | The test is running on an unsupported browser (see [Supported browsers](#supported-browsers)). | 
@@ -381,7 +379,7 @@ index 8828d22..7b7482e 100644
  |   `FAILED_TO_OBTAIN_MEDIA_DEVICES` | The test failed to obtain media devices (a camera or microphone). | 
  |   `NO_AUDIO_CAPTURE_DEVICES` | The browser cannot access a microphone. | 
  |   `NO_VIDEO_CAPTURE_DEVICES` | The browser cannot access a camera. | 
-@@ -616,8 +619,8 @@ limit the range of scores from 1.0 to 4.5.
+@@ -616,8 +617,8 @@ limit the range of scores from 1.0 to 4.5.
  | 1.7 - 2.39 | Poor      |
  | 1.0 - 1.69 | Bad       |
  
@@ -393,14 +391,14 @@ index 8828d22..7b7482e 100644
  
  ## Building the module
 diff --git a/lib/js/package.json b/lib/js/package.json
-index d01cf28..d00747f 100644
+index 64e5c66..16bcd7c 100644
 --- a/lib/js/package.json
 +++ b/lib/js/package.json
 @@ -1,7 +1,7 @@
  {
 -  "name": "@vonage/video-client-network-test",
 +  "name": "@opentok/opentok-network-test-js",
-   "version": "5.1.6",
+   "version": "5.1.8",
 -  "description": "Precall network test for applications using the Vonage Video API platform.",
 +  "description": "Precall network test for applications using the OpenTok platform.",
    "main": "dist/index.js",
@@ -435,39 +433,30 @@ index d01cf28..d00747f 100644
 -  "homepage": "https://github.com/Vonage/vonage-video-api-network-test#readme",
 +  "homepage": "https://github.com/opentok/network-connectivity-js#readme",
    "dependencies": {
-     "axios": "^1.19.0",
-     "@opentok/opentok-solutions-logging": "^1.1.5"
-@@ -64,6 +64,7 @@
+     "@opentok/opentok-solutions-logging": "^1.1.7",
+     "axios": "^1.21.1"
+@@ -64,12 +64,11 @@
    "devDependencies": {
      "@changesets/changelog-github": "^0.5.2",
      "@changesets/cli": "^2.31.1",
-+    "@opentok/client": "^2.34.1",
-     "@types/expect.js": "^0.3.29",
++    "@opentok/client": "^2.36.0",
      "@types/jasmine": "^6.0.0",
-     "@types/jasmine-matchers": "^0.2.30",
-@@ -71,8 +72,6 @@
-     "@types/node": "^26.0.0",
+     "@types/node": "^26.6.4",
      "@typescript-eslint/eslint-plugin": "^7.6.0",
      "@typescript-eslint/parser": "^7.6.0",
--    "@vonage/client-sdk-video": "^2.34.2",
--    "@vonage/server-sdk": "^3.29.0",
+-    "@vonage/client-sdk-video": "^2.36.0",
+-    "@vonage/server-sdk": "^3.31.1",
      "dotenv": "^17.0.0",
      "eslint": "^8.44.0",
      "jasmine": "^6.0.0",
-@@ -87,12 +86,12 @@
+@@ -84,6 +83,7 @@
      "karma-safaritechpreview-launcher": "2.0.2",
      "karma-sourcemap-loader": "^0.4.0",
      "karma-webpack": "^5.0.0",
-+    "opentok": "^2.16.0",
++    "opentok": "^2.24.2",
      "terser-webpack-plugin": "^5.3.9",
      "ts-loader": "^9.5.1",
      "typescript": "^6.0.3",
-     "webpack": "^5.109.2",
-     "webpack-cli": "^6.0.0",
--    "webpack-merge": "6.0.1",
-     "webpack-node-externals": "^3.0.0"
-   },
-   "overrides": {
 diff --git a/lib/js/src/errors/index.ts b/lib/js/src/errors/index.ts
 index c3750f0..824f8f9 100644
 --- a/lib/js/src/errors/index.ts
@@ -498,7 +487,7 @@ index c3750f0..824f8f9 100644
    }
  }
 diff --git a/lib/js/src/errors/types.ts b/lib/js/src/errors/types.ts
-index 3644174..d917b12 100644
+index 0026c55..7717db4 100644
 --- a/lib/js/src/errors/types.ts
 +++ b/lib/js/src/errors/types.ts
 @@ -6,7 +6,7 @@
@@ -511,10 +500,10 @@ index 3644174..d917b12 100644
  
  export enum ErrorNames {
 diff --git a/lib/js/src/index.ts b/lib/js/src/index.ts
-index 7e61dab..d62876c 100644
+index c1c85ea..51f76f1 100644
 --- a/lib/js/src/index.ts
 +++ b/lib/js/src/index.ts
-@@ -48,13 +48,13 @@ export default class NetworkTest {
+@@ -49,13 +49,13 @@ export default class NetworkTest {
  
    /**
     * Returns an instance of NetworkConnectivity. See the "API reference" section of the
@@ -530,7 +519,7 @@ index 7e61dab..d62876c 100644
      this.OTInstance = OTInstance;
      this.credentials = credentials;
      this.options = options;
-@@ -71,7 +71,7 @@ export default class NetworkTest {
+@@ -72,7 +72,7 @@ export default class NetworkTest {
      if (!credentials) {
        throw new MissingSessionCredentialsError();
      }
@@ -539,7 +528,7 @@ index 7e61dab..d62876c 100644
        throw new IncompleteSessionCredentialsError();
      }
    }
-@@ -89,10 +89,10 @@ export default class NetworkTest {
+@@ -90,10 +90,10 @@ export default class NetworkTest {
      }
    }
  
@@ -549,10 +538,10 @@ index 7e61dab..d62876c 100644
        sessionId,
 -      partnerId: applicationId,
 +      partnerId: apiKey,
-       source: window.location.href,
-       clientVersion: `js-network-test-${version}`,
+       source: `${window.location.origin}${window.location.pathname}`,
+       clientVersion: `js-network-test-${packageJson.version}`,
        name: 'opentok-network-test',
-@@ -103,11 +103,11 @@ export default class NetworkTest {
+@@ -104,11 +104,11 @@ export default class NetworkTest {
    }
  
    /**
@@ -567,7 +556,7 @@ index 7e61dab..d62876c 100644
     */
    testConnectivity(): Promise<ConnectivityTestResults> {
      this.otLogging.logEvent({ action: 'testConnectivity', variation: 'Attempt' });
-@@ -120,7 +120,7 @@ export default class NetworkTest {
+@@ -121,7 +121,7 @@ export default class NetworkTest {
     * results indicating the recommended supported publisher settings.
     *
     * See the "API reference" section of the README.md file in the root of the
@@ -576,7 +565,7 @@ index 7e61dab..d62876c 100644
     */
    testQuality(updateCallback?: UpdateCallback): Promise<QualityTestResults> {
      this.otLogging.logEvent({ action: 'testQuality', variation: 'Attempt' });
-@@ -147,7 +147,7 @@ export default class NetworkTest {
+@@ -148,7 +148,7 @@ export default class NetworkTest {
     * Stops the currently running test.
     *
     * See the "API reference" section of the README.md file in the root of the
@@ -584,9 +573,27 @@ index 7e61dab..d62876c 100644
 +   * opentok-network-test-js project for details.
     */
    stop() {
-     stopQualityTest();
+     stopConnectivityTest();
+diff --git a/lib/js/src/logging.ts b/lib/js/src/logging.ts
+index 1c89130..d24f66f 100644
+--- a/lib/js/src/logging.ts
++++ b/lib/js/src/logging.ts
+@@ -4,11 +4,11 @@ import { SessionCredentials } from './types/session';
+ export default function addSessionInfo(
+   otLogging: OTKLogger,
+   session: OT.Session,
+-  { applicationId, sessionId }: SessionCredentials,
++  { apiKey, sessionId }: SessionCredentials,
+ ): void {
+   const connectionId = session.connection?.connectionId;
+   if (!connectionId) {
+     return;
+   }
+-  otLogging.addSessionInfo({ sessionId, connectionId, partnerId: applicationId });
++  otLogging.addSessionInfo({ sessionId, connectionId, partnerId: apiKey });
+ }
 diff --git a/lib/js/src/testConnectivity/errors/index.ts b/lib/js/src/testConnectivity/errors/index.ts
-index 62e49fc..4908092 100644
+index cce62ef..b00fd4f 100644
 --- a/lib/js/src/testConnectivity/errors/index.ts
 +++ b/lib/js/src/testConnectivity/errors/index.ts
 @@ -23,7 +23,7 @@ export class ConnectivityError extends NetworkTestError {
@@ -607,7 +614,7 @@ index 62e49fc..4908092 100644
      super(message || defaultMessage, name || ErrorNames.MEDIA_DEVICE_ERROR);
    }
  }
-@@ -148,6 +148,6 @@ export class SubscribeToSessionError extends ConnectivityError {
+@@ -155,7 +155,7 @@ export class SubscribeToSessionError extends ConnectivityError {
   */
  export class LoggingServerConnectionError extends ConnectivityError {
    constructor(){
@@ -615,43 +622,44 @@ index 62e49fc..4908092 100644
 +    super('Failed to connect to the OpenTok logging server.', ErrorNames.LOGGING_SERVER_CONNECTION_ERROR);
    }
  }
+ 
 diff --git a/lib/js/src/testConnectivity/index.ts b/lib/js/src/testConnectivity/index.ts
-index ac16dd0..02b4017 100644
+index dadc013..2ef6117 100644
 --- a/lib/js/src/testConnectivity/index.ts
 +++ b/lib/js/src/testConnectivity/index.ts
-@@ -76,11 +76,11 @@ function cleanPublisher(publisher: OT.Publisher): Promise<void> {
+@@ -142,11 +142,11 @@ export function stopConnectivityTest() {
  }
  
  /**
 - * Attempt to connect to the Vonage Video API session
 + * Attempt to connect to the OpenTok session
   */
- function connectToSession(
+ async function connectToSession(
    OTInstance: typeof OT,
 -  { applicationId, sessionId, token }: SessionCredentials,
 +  { apiKey, sessionId, token }: SessionCredentials,
+   resources: Resources,
    options?: NetworkTestOptions,
  ): Promise<OT.Session> {
-   return new Promise((resolve, reject) => {
-@@ -94,7 +94,7 @@ function connectToSession(
-         sessionOptions.proxyUrl = options.proxyServerUrl;
-       }
+@@ -157,7 +157,7 @@ async function connectToSession(
+       sessionOptions.proxyUrl = options.proxyServerUrl;
      }
--    const session = OTInstance.initSession(applicationId, sessionId, sessionOptions);
-+    const session = OTInstance.initSession(apiKey, sessionId, sessionOptions);
-     session.connect(token, (error?: OT.OTError) => {
-       if (errorHasName(error, OTErrorType.OT_AUTHENTICATION_ERROR)) {
-         reject(new e.ConnectToSessionTokenError());
-@@ -273,7 +273,7 @@ function checkSubscribeToSession({ session, publisher }: PublishToSessionResults
+   }
+-  const session = OTInstance.initSession(applicationId, sessionId, sessionOptions);
++  const session = OTInstance.initSession(apiKey, sessionId, sessionOptions);
+   resources.session = session;
+   try {
+     await session.connect.promise(token);
+@@ -329,7 +329,7 @@ async function checkSubscribeToSession(
  }
  
  /**
 - * Attempt to connect to the Vonage client logging server
 + * Attempt to connect to the OpenTok logging server
   */
- function checkLoggingServer(OTInstance: typeof OT, options?: NetworkTestOptions): Promise<void>;
- function checkLoggingServer(
-@@ -298,7 +298,7 @@ Promise<SubscribeToSessionResults | void> {
+ function checkLoggingServer(OTInstance: typeof OT, options?: NetworkTestOptions): Promise<void> {
+   return new Promise((resolve, reject) => {
+@@ -373,7 +373,7 @@ async function runConnectivityChecks({
  }
  
  /**
@@ -674,28 +682,28 @@ index 1cbb201..8cf5432 100644
    }
  }
 diff --git a/lib/js/src/testQuality/index.ts b/lib/js/src/testQuality/index.ts
-index e46620a..20ac609 100644
+index 665e722..66303b4 100644
 --- a/lib/js/src/testQuality/index.ts
 +++ b/lib/js/src/testQuality/index.ts
-@@ -59,7 +59,7 @@ let stopTestTimeoutId: number;
+@@ -69,7 +69,7 @@ let stopTestTimeoutId: number;
  let stopTestTimeoutCompleted = false;
  let stopTestCalled = false;
  /**
 - * If not already connected, connect to the Vonage Video API Session
 + * If not already connected, connect to the OpenTok Session
   */
- function connectToSession(session: OT.Session, token: string): Promise<OT.Session> {
-   return new Promise((resolve, reject) => {
-@@ -88,7 +88,7 @@ function connectToSession(session: OT.Session, token: string): Promise<OT.Sessio
+ async function connectToSession(session: OT.Session, token: string): Promise<OT.Session> {
+   if (session.connection) {
+@@ -96,7 +96,7 @@ async function connectToSession(session: OT.Session, token: string): Promise<OT.
   * Checks for camera support for a given resolution.
   *
   * See the "API reference" section of the README.md file in the root of the
 - * @vonage/video-client-network-test project for details.
 + * opentok-network-test-js project for details.
   */
- function checkCameraSupport(width: number, height: number): Promise<void> {
-   return new Promise((resolve, reject) => {
-@@ -239,7 +239,7 @@ function publishAndSubscribe(OTInstance: typeof OT, options?: NetworkTestOptions
+ async function checkCameraSupport(width: number, height: number): Promise<void> {
+   try {
+@@ -243,7 +243,7 @@ function publishAndSubscribe(OTInstance: typeof OT, options?: NetworkTestOptions
      });
  }
  /**
@@ -704,7 +712,7 @@ index e46620a..20ac609 100644
   */
  function subscribeToTestStream(
    OTInstance: typeof OT,
-@@ -453,7 +453,7 @@ function validateBrowser(): Promise<void> {
+@@ -463,7 +463,7 @@ function validateBrowser(): Promise<void> {
  }
  
  /**
@@ -713,15 +721,15 @@ index e46620a..20ac609 100644
   */
  export function testQuality(
    OTInstance: typeof OT,
-@@ -503,7 +503,7 @@ export function testQuality(
+@@ -513,7 +513,7 @@ export function testQuality(
              sessionOptions.proxyUrl = options.proxyServerUrl;
            }
          }
 -        const session = OTInstance.initSession(credentials.applicationId, credentials.sessionId, sessionOptions);
 +        const session = OTInstance.initSession(credentials.apiKey, credentials.sessionId, sessionOptions);
-         checkSubscriberQuality(OTInstance, session, credentials, options, onUpdate)
-           .then(onSuccess)
-           .catch(onError);
+         checkSubscriberQuality({
+           OTInstance,
+           session,
 diff --git a/lib/js/src/types/session.ts b/lib/js/src/types/session.ts
 index cfa3017..187525d 100644
 --- a/lib/js/src/types/session.ts
@@ -734,7 +742,7 @@ index cfa3017..187525d 100644
 +  apiKey: string;
  }
 diff --git a/lib/js/test/NetworkTest.spec.ts b/lib/js/test/NetworkTest.spec.ts
-index eefe6b8..8c0f21b 100644
+index 55bbfa0..d62e407 100644
 --- a/lib/js/test/NetworkTest.spec.ts
 +++ b/lib/js/test/NetworkTest.spec.ts
 @@ -1,4 +1,6 @@
@@ -754,9 +762,9 @@ index eefe6b8..8c0f21b 100644
 +const malformedCredentials = { apiKey: '1234', invalidProp: '1234', token: '1234' };
 +const badCredentials = { apiKey: '1234', sessionId: '1234', token: '1234' };
  const validOnUpdateCallback = (stats: UpdateCallbackStats) => stats;
- 
- const customMatchers: jasmine.CustomMatcherFactories = {
-@@ -107,8 +109,8 @@ describe('NetworkTest', () => {
+ const LIVE_CONNECTIVITY_TIMEOUT = 30000;
+ const LIVE_QUALITY_TIMEOUT = 60000;
+@@ -109,8 +111,8 @@ describe('NetworkTest', () => {
      const testConnectFailure = (errorName: OTErrorType, expectedType: string): Promise<void> => {
        return new Promise((resolve, reject) => {
          const realInitSession = OT.initSession;
@@ -764,10 +772,10 @@ index eefe6b8..8c0f21b 100644
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             const error = new Error();
-             error.name = errorName;
-@@ -212,8 +214,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(
+             Promise.reject(Object.assign(new Error(), { name: errorName })));
+           return session;
+@@ -504,8 +506,8 @@ describe('NetworkTest', () => {
  
        it('results in a failed test if OT.getDevices() returns an error', (done) => {
          const realInitSession = OT.initSession;
@@ -775,10 +783,10 @@ index eefe6b8..8c0f21b 100644
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -244,8 +246,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           spyOn(session as any, 'disconnect').and.callFake(() => {
+             setTimeout(() => {
+@@ -534,8 +536,8 @@ describe('NetworkTest', () => {
  
        it('results in a failed test if there are no cameras or mics', (done) => {
          const realInitSession = OT.initSession;
@@ -786,10 +794,10 @@ index eefe6b8..8c0f21b 100644
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -276,8 +278,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           spyOn(session as any, 'disconnect').and.callFake(() => {
+             setTimeout(() => {
+@@ -564,8 +566,8 @@ describe('NetworkTest', () => {
  
        it('results in a failed test if OT.initPublisher() returns an error', (done) => {
          const realInitSession = OT.initSession;
@@ -797,21 +805,21 @@ index eefe6b8..8c0f21b 100644
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -309,8 +311,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           spyOn(session as any, 'disconnect').and.callFake(() => {
+             setTimeout(() => {
+@@ -595,8 +597,8 @@ describe('NetworkTest', () => {
        it('results in a failed test if Session.subscribe() returns an error', (done) => {
          const realInitSession = OT.initSession;
-         const realGetDevices = OT.getDevices;
+         const realGetDevices = (OT as any).getDevices;
 -        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -375,8 +377,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           spyOn(session.publish as any, 'promise').and.returnValue(Promise.resolve());
+           (session.subscribe as any).promise = jasmine.createSpy().and.callFake(() => Promise.reject(new Error()));
+@@ -652,8 +654,8 @@ describe('NetworkTest', () => {
        };
        const testConnectFailure = (done: DoneFn, otErrorName: OTErrorType, netTestErrorName: string) => {
          const realInitSession = OT.initSession;
@@ -819,10 +827,10 @@ index eefe6b8..8c0f21b 100644
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             const error = new Error();
-             error.name = otErrorName;
-@@ -451,8 +453,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(
+             Promise.reject(Object.assign(new Error(), { name: otErrorName })));
+           // Ensure the session has no prior connection so connectToSession doesn't skip connect()
+@@ -725,8 +727,8 @@ describe('NetworkTest', () => {
  
        it('results in a failed test if OT.getDevices() returns an error', (done) => {
          const realInitSession = OT.initSession;
@@ -830,10 +838,10 @@ index eefe6b8..8c0f21b 100644
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -479,8 +481,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           spyOn(session as any, 'disconnect').and.callFake(() => {
+             setTimeout(() => {
+@@ -751,8 +753,8 @@ describe('NetworkTest', () => {
        it('results in a failed test if there are no mics', (done) => {
          const realInitSession = OT.initSession;
          const realOTGetDevices = OT.getDevices;
@@ -841,43 +849,43 @@ index eefe6b8..8c0f21b 100644
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -643,8 +645,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           spyOn(session as any, 'disconnect').and.callFake(() => {
+             setTimeout(() => {
+@@ -913,8 +915,8 @@ describe('NetworkTest', () => {
        it('results in a failed test if OT.initPublisher() returns an error', (done) => {
          const realInitSession = OT.initSession;
-         const realGetDevices = OT.getDevices;
+         const realGetDevices = (OT as any).getDevices;
 -        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -675,8 +677,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           spyOn(session as any, 'disconnect').and.callFake(() => {
+             setTimeout(() => {
+@@ -943,8 +945,8 @@ describe('NetworkTest', () => {
        it('results in a PermissionDeniedError if OT.initPublisher() returns OT_USER_MEDIA_ACCESS_DENIED', (done) => {
          const realInitSession = OT.initSession;
-         const realGetDevices = OT.getDevices;
+         const realGetDevices = (OT as any).getDevices;
 -        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -711,8 +713,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           spyOn(session as any, 'disconnect').and.callFake(() => {
+             setTimeout(() => {
+@@ -977,8 +979,8 @@ describe('NetworkTest', () => {
          const realInitSession = OT.initSession;
-         const realGetDevices = OT.getDevices;
+         const realGetDevices = (OT as any).getDevices;
          let sessionDisconnectSpy: jasmine.Spy;
 -        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -751,8 +753,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           sessionDisconnectSpy = spyOn(session as any, 'disconnect').and.callFake(() => {
+             setTimeout(() => {
+@@ -1015,8 +1017,8 @@ describe('NetworkTest', () => {
  
        it('results in a failed test if Session.subscribe() returns an error', (done) => {
          const realInitSession = OT.initSession;
@@ -885,10 +893,10 @@ index eefe6b8..8c0f21b 100644
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -795,8 +797,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           spyOn(session.publish as any, 'promise').and.callFake((publisher: any) => {
+             setTimeout(() => {
+@@ -1055,8 +1057,8 @@ describe('NetworkTest', () => {
        it('should disconnect the session when validateDevices fails with getDevices error', (done) => {
          const realInitSession = OT.initSession;
          let sessionDisconnectSpy: jasmine.Spy;
@@ -896,10 +904,10 @@ index eefe6b8..8c0f21b 100644
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -824,8 +826,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           sessionDisconnectSpy = spyOn(session as any, 'disconnect').and.callFake(() => {
+             setTimeout(() => {
+@@ -1082,8 +1084,8 @@ describe('NetworkTest', () => {
        it('should disconnect the session when validateDevices finds no audio devices', (done) => {
          const realInitSession = OT.initSession;
          let sessionDisconnectSpy: jasmine.Spy;
@@ -907,54 +915,54 @@ index eefe6b8..8c0f21b 100644
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -857,8 +859,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           sessionDisconnectSpy = spyOn(session as any, 'disconnect').and.callFake(() => {
+             setTimeout(() => {
+@@ -1113,8 +1115,8 @@ describe('NetworkTest', () => {
          const realInitSession = OT.initSession;
-         const realGetDevices = OT.getDevices;
+         const realGetDevices = (OT as any).getDevices;
          let sessionDisconnectSpy: jasmine.Spy;
 -        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -914,8 +916,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           spyOn(session.publish as any, 'promise').and.returnValue(Promise.resolve());
+           // subscribe resolves without a subscriber
+@@ -1163,8 +1165,8 @@ describe('NetworkTest', () => {
          const realInitSession = OT.initSession;
-         const realGetDevices = OT.getDevices;
+         const realGetDevices = (OT as any).getDevices;
          let sessionDisconnectSpy: jasmine.Spy;
 -        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -959,8 +961,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           spyOn(session.publish as any, 'promise').and.callFake(() =>
+             Promise.reject(Object.assign(new Error('Publish failed'), { name: 'SOME_UNKNOWN_PUBLISH_ERROR' })));
+@@ -1201,8 +1203,8 @@ describe('NetworkTest', () => {
          const realInitSession = OT.initSession;
-         const realGetDevices = OT.getDevices;
+         const realGetDevices = (OT as any).getDevices;
          let sessionDisconnectSpy: jasmine.Spy;
 -        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -1004,8 +1006,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           spyOn(session.publish as any, 'promise').and.callFake(() =>
+             Promise.reject(Object.assign(new Error('Not connected'), { name: 'NOT_CONNECTED' })));
+@@ -1239,8 +1241,8 @@ describe('NetworkTest', () => {
          const realInitSession = OT.initSession;
-         const realGetDevices = OT.getDevices;
+         const realGetDevices = (OT as any).getDevices;
          let sessionDisconnectSpy: jasmine.Spy;
 -        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
-@@ -1048,8 +1050,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           spyOn(session.publish as any, 'promise').and.callFake(() =>
+             Promise.reject(Object.assign(new Error('Unable to publish'), { name: 'UNABLE_TO_PUBLISH' })));
+@@ -1276,8 +1278,8 @@ describe('NetworkTest', () => {
        it('connectToSession should not trigger publishAndSubscribe after rejecting on error', (done) => {
          const realInitSession = OT.initSession;
          let publishSpy: jasmine.Spy;
@@ -962,25 +970,47 @@ index eefe6b8..8c0f21b 100644
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             const error = new Error();
-             error.name = 'OT_AUTHENTICATION_ERROR';
-@@ -1077,8 +1079,8 @@ describe('NetworkTest', () => {
+           spyOn(session.connect, 'promise').and.returnValue(
+             Promise.reject(Object.assign(new Error(), { name: 'OT_AUTHENTICATION_ERROR' })));
+           publishSpy = spyOn(session.publish as any, 'promise');
+@@ -1302,8 +1304,8 @@ describe('NetworkTest', () => {
          const realInitSession = OT.initSession;
-         const realGetDevices = OT.getDevices;
+         const realGetDevices = (OT as any).getDevices;
          let sessionDisconnectSpy: jasmine.Spy;
 -        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
 +          const session = realInitSession(apiKey, sessionId);
-           spyOn(session, 'connect').and.callFake((token, callback) => {
-             callback(undefined);
-           });
+           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+           // Mock publish to remain pending while media access is revoked
+           spyOn(session.publish as any, 'promise').and.returnValue(new Promise(() => {}));
+diff --git a/lib/js/test/logging.spec.ts b/lib/js/test/logging.spec.ts
+index d005891..bd809e9 100644
+--- a/lib/js/test/logging.spec.ts
++++ b/lib/js/test/logging.spec.ts
+@@ -5,7 +5,7 @@ import { InvalidOnUpdateCallback } from '../src/errors';
+ import { SessionCredentials } from '../src/types/session';
+ 
+ const credentials: SessionCredentials = {
+-  applicationId: 'application-id',
++  apiKey: 'application-id',
+   sessionId: 'session-id',
+   token: 'token',
+ };
+@@ -28,7 +28,7 @@ describe('solutions logging integration', () => {
+     expect(logger.addSessionInfo).toHaveBeenCalledWith({
+       sessionId: credentials.sessionId,
+       connectionId: 'connection-id',
+-      partnerId: credentials.applicationId,
++      partnerId: credentials.apiKey,
+     });
+   });
+ 
 diff --git a/lib/js/test/setup/setup.js b/lib/js/test/setup/setup.js
-index 2e717a5..6dd33f1 100644
+index 2e717a5..f00b42f 100644
 --- a/lib/js/test/setup/setup.js
 +++ b/lib/js/test/setup/setup.js
-@@ -1,78 +1,52 @@
+@@ -1,78 +1,55 @@
  import dotenv from 'dotenv';
  dotenv.config();
 -import { Vonage } from '@vonage/server-sdk';
@@ -1085,7 +1115,10 @@ index 2e717a5..6dd33f1 100644
 +  Promise.all([create(), create(), create()])
 +    .then(writeCredentials)
 +    .then(() => console.info('Generated session credentials for test.'))
-+    .catch(e => console.error('Failed to generate test credentials', e));
++    .catch(e => {
++      console.error('Failed to generate test credentials', e);
++      process.exitCode = 1;
++    });
  }
  
  generateCredentials();
