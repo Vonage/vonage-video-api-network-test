@@ -29,6 +29,8 @@ const badLoggingCredentials = credentials.faultyLogging;
 const malformedCredentials = { applicationId: '1234', invalidProp: '1234', token: '1234' };
 const badCredentials = { applicationId: '1234', sessionId: '1234', token: '1234' };
 const validOnUpdateCallback = (stats: UpdateCallbackStats) => stats;
+const LIVE_CONNECTIVITY_TIMEOUT = 30000;
+const LIVE_QUALITY_TIMEOUT = 60000;
 
 const customMatchers: jasmine.CustomMatcherFactories = {
   toBeInstanceOf: (): CustomMatcher => {
@@ -109,11 +111,8 @@ describe('NetworkTest', () => {
         const realInitSession = OT.initSession;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            const error = new Error();
-            error.name = errorName;
-            callback(error);
-          });
+          spyOn(session.connect, 'promise').and.returnValue(
+            Promise.reject(Object.assign(new Error(), { name: errorName })));
           return session;
         });
         const netTest = createNetworkTest(sessionCredentials);
@@ -135,6 +134,48 @@ describe('NetworkTest', () => {
       });
     };
 
+    // Mock publisher and subscriber. Subscribers emit 'destroyed' once unsubscribed
+    const createMockMedia = () => {
+      const handlers: Record<string, Function[]> = {};
+      const mockMedia = {
+        stream: { streamId: 'mock-stream' },
+        on: jasmine.createSpy('on').and.callFake((event: string, handler: Function) => {
+          handlers[event] = [...(handlers[event] || []), handler];
+        }),
+        off: jasmine.createSpy('off'),
+        destroy: Object.assign(jasmine.createSpy('destroy'), {
+          promise: jasmine.createSpy('destroy.promise').and.returnValue(Promise.resolve()),
+        }),
+        emit: (event: string, payload?: unknown) => (handlers[event] || []).forEach(handler => handler(payload)),
+      };
+      return mockMedia;
+    };
+
+    // Mock a connected session whose publish and subscribe calls succeed
+    const mockSessionFlow = (
+      session: any,
+      mockSubscriber: ReturnType<typeof createMockMedia>,
+      publishResult: () => Promise<void> = () => Promise.resolve(),
+    ) => {
+      spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+      spyOn(session.publish, 'promise').and.callFake(publishResult);
+      session.subscribe.promise = jasmine.createSpy('subscribe.promise').and.returnValue(
+        Promise.resolve(mockSubscriber));
+      spyOn(session, 'unsubscribe').and.callFake((subscriber: any) => {
+        setTimeout(() => subscriber.emit('destroyed'), 0);
+      });
+      spyOn(session, 'disconnect');
+    };
+
+    const mockAvailableDevices = (target: any) => {
+      spyOn(target, 'getDevices').and.callFake((callback: any) => {
+        callback(undefined, [
+          { kind: 'audioInput', deviceId: 'mic1', label: 'Mic' },
+          { kind: 'videoInput', deviceId: 'cam1', label: 'Camera' },
+        ]);
+      });
+    };
+
     describe('Test Results', () => {
       it('should contain success and failedTests properties', (done) => {
         usedRealSession = true;
@@ -151,7 +192,7 @@ describe('NetworkTest', () => {
             expect(results.failedTests).toBeInstanceOf(Array);
             done();
           });
-      }, 15000);
+      }, LIVE_CONNECTIVITY_TIMEOUT);
 
       it('should return a failed test case if invalid session credentials are used', (done) => {
         usedRealSession = true;
@@ -171,7 +212,7 @@ describe('NetworkTest', () => {
         badCredentialsNetworkTest.testConnectivity()
           .then(() => done.fail('Expected testConnectivity to reject'))
           .catch(validateResults);
-      }, 15000);
+      }, LIVE_CONNECTIVITY_TIMEOUT);
 
       it('should result in a failed test if the logging server cannot be reached', (done) => {
         usedRealSession = true;
@@ -185,18 +226,269 @@ describe('NetworkTest', () => {
             loggingURL: realLoggingURL.replace('tokbox', 'bad-tokbox'),
           },
         };
+        // Capture the session and publisher so their release can be asserted
+        const spiedOT = badLoggingOT as any;
+        const realInitSession = spiedOT.initSession;
+        const realInitPublisher = spiedOT.initPublisher;
+        let session: any;
+        let publisher: any;
+        spyOn(spiedOT, 'initSession').and.callFake((...args: any[]) => {
+          session = realInitSession(...args);
+          spyOn(session, 'disconnect').and.callThrough();
+          return session;
+        });
+        spyOn(spiedOT, 'initPublisher').and.callFake((...args: any[]) => {
+          publisher = realInitPublisher(...args);
+          spyOn(publisher.destroy, 'promise').and.callThrough();
+          return publisher;
+        });
         const badLoggingNetworkTest = new NetworkTest(badLoggingOT, badLoggingCredentials);
         badLoggingNetworkTest.testConnectivity()
           .then(() => done.fail('Expected testConnectivity to reject'))
           .catch((results: ConnectivityTestResults) => {
             expect(results.failedTests).toBeInstanceOf(Array);
+            // The session and publisher must be released before the promise rejects
+            expect(session.disconnect).toHaveBeenCalled();
+            expect(publisher.destroy.promise).toHaveBeenCalled();
             if (results.failedTests.find(f => f.type === 'logging')) {
               done();
             } else {
               done.fail(`Expected a 'logging' failure but got: ${results.failedTests.map(f => f.type).join(', ')}`);
             }
           });
+      }, LIVE_CONNECTIVITY_TIMEOUT);
+
+      it('releases everything when only the logging check fails', (done) => {
+        const badLoggingOT = {
+          ...OT,
+          properties: {
+            ...(OT as any).properties,
+            loggingURL: 'https://bad-tokbox.invalid',
+          },
+        } as any;
+        const realInitSession = OT.initSession;
+        const mockPublisher = createMockMedia();
+        const mockSubscriber = createMockMedia();
+        let session: any;
+        mockAvailableDevices(badLoggingOT);
+        spyOn(badLoggingOT, 'initSession').and.callFake((applicationId: string, sessionId: string) => {
+          session = realInitSession(applicationId, sessionId);
+          mockSessionFlow(session, mockSubscriber);
+          return session;
+        });
+        spyOn(badLoggingOT, 'initPublisher').and.callFake((target: any, options: any, callback: any) => {
+          setTimeout(() => callback(undefined), 0);
+          return mockPublisher;
+        });
+        new NetworkTest(badLoggingOT, sessionCredentials).testConnectivity()
+          .then(() => done.fail('Expected testConnectivity to reject'))
+          .catch((results: ConnectivityTestResults) => {
+            expect(results.success).toBe(false);
+            expect(results.failedTests.map(f => f.type as string)).toEqual(['logging']);
+            expect(session.unsubscribe).toHaveBeenCalledWith(mockSubscriber);
+            expect(mockPublisher.destroy.promise).toHaveBeenCalledTimes(1);
+            expect(session.disconnect).toHaveBeenCalled();
+            done();
+          });
       }, 15000);
+
+      it('destroys the publisher when session.publish() fails', (done) => {
+        const realInitSession = OT.initSession;
+        const mockPublisher = createMockMedia();
+        let session: any;
+        mockAvailableDevices(OT);
+        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
+          session = realInitSession(applicationId, sessionId);
+          mockSessionFlow(session, createMockMedia(),
+            () => Promise.reject(Object.assign(new Error(), { name: OTErrorType.UNABLE_TO_PUBLISH })));
+          return session;
+        });
+        spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
+          setTimeout(() => callback(undefined), 0);
+          return mockPublisher;
+        }) as any);
+        createNetworkTest(sessionCredentials).testConnectivity()
+          .then(() => done.fail('Expected testConnectivity to reject'))
+          .catch((results: ConnectivityTestResults) => {
+            expect(results.failedTests.map(f => f.error.name))
+              .toContain(ErrorNames.PUBLISH_TO_SESSION_PERMISSION_OR_TIMEOUT_ERROR);
+            expect(mockPublisher.destroy.promise).toHaveBeenCalledTimes(1);
+            expect(session.disconnect).toHaveBeenCalled();
+            done();
+          });
+      }, 15000);
+
+      it('destroys the publisher when OT.initPublisher() reports an error', (done) => {
+        const realInitSession = OT.initSession;
+        const mockPublisher = createMockMedia();
+        let session: any;
+        mockAvailableDevices(OT);
+        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
+          session = realInitSession(applicationId, sessionId);
+          mockSessionFlow(session, createMockMedia());
+          return session;
+        });
+        spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
+          setTimeout(() => callback(Object.assign(new Error('denied'), { name: 'OT_USER_MEDIA_ACCESS_DENIED' })), 0);
+          return mockPublisher;
+        }) as any);
+        createNetworkTest(sessionCredentials).testConnectivity()
+          .then(() => done.fail('Expected testConnectivity to reject'))
+          .catch((results: ConnectivityTestResults) => {
+            expect(results.failedTests.map(f => f.error.name)).toContain(ErrorNames.PERMISSION_DENIED_ERROR);
+            expect(mockPublisher.destroy.promise).toHaveBeenCalledTimes(1);
+            expect(session.disconnect).toHaveBeenCalled();
+            done();
+          });
+      }, 15000);
+
+      it('reports accessDenied emitted by the connectivity publisher', (done) => {
+        const realInitSession = OT.initSession;
+        const publisher = createMockMedia();
+        let session: any;
+        mockAvailableDevices(OT);
+        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
+          session = realInitSession(applicationId, sessionId);
+          mockSessionFlow(session, createMockMedia());
+          return session;
+        });
+        spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
+          setTimeout(() => {
+            publisher.emit('accessDenied');
+            callback(undefined);
+          }, 0);
+          return publisher;
+        }) as any);
+        createNetworkTest(sessionCredentials).testConnectivity()
+          .then(() => done.fail('Expected testConnectivity to reject'))
+          .catch((results: ConnectivityTestResults) => {
+            expect(results.failedTests.map(f => f.error.name)).toContain(ErrorNames.PERMISSION_DENIED_ERROR);
+            expect(session.disconnect).toHaveBeenCalled();
+            done();
+          });
+      }, 15000);
+
+      it('reports mediaStopped emitted by the connectivity publisher', (done) => {
+        const realInitSession = OT.initSession;
+        const publisher = createMockMedia();
+        let session: any;
+        mockAvailableDevices(OT);
+        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
+          session = realInitSession(applicationId, sessionId);
+          mockSessionFlow(session, createMockMedia());
+          return session;
+        });
+        spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
+          setTimeout(() => {
+            publisher.emit('mediaStopped');
+            callback(undefined);
+          }, 0);
+          return publisher;
+        }) as any);
+        createNetworkTest(sessionCredentials).testConnectivity()
+          .then(() => done.fail('Expected testConnectivity to reject'))
+          .catch((results: ConnectivityTestResults) => {
+            expect(results.failedTests.map(f => f.error.name)).toContain(ErrorNames.MEDIA_ACCESS_REVOKED_ERROR);
+            expect(session.disconnect).toHaveBeenCalled();
+            done();
+          });
+      }, 15000);
+
+      it('reports mediaStopped when the publisher stream is destroyed', (done) => {
+        const realInitSession = OT.initSession;
+        const publisher = createMockMedia();
+        let session: any;
+        mockAvailableDevices(OT);
+        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
+          session = realInitSession(applicationId, sessionId);
+          mockSessionFlow(session, createMockMedia());
+          return session;
+        });
+        spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
+          setTimeout(() => {
+            publisher.emit('streamDestroyed', { reason: 'networkDisconnected' });
+            publisher.emit('mediaStopped');
+            callback(undefined);
+          }, 0);
+          return publisher;
+        }) as any);
+        createNetworkTest(sessionCredentials).testConnectivity()
+          .then(() => done.fail('Expected testConnectivity to reject'))
+          .catch((results: ConnectivityTestResults) => {
+            expect(results.failedTests.map(f => f.error.name)).toContain(ErrorNames.MEDIA_ACCESS_REVOKED_ERROR);
+            expect(session.disconnect).toHaveBeenCalled();
+            done();
+          });
+      }, 15000);
+      it('stop() aborts a running testConnectivity() and releases the session', async () => {
+        const realInitSession = OT.initSession;
+        let session: any;
+        let finishConnect: (value: unknown) => void = () => undefined;
+        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
+          session = realInitSession(applicationId, sessionId);
+          // Keep connect pending so the test is still running when stop() is called
+          spyOn(session.connect, 'promise').and.returnValue(new Promise((resolve) => { finishConnect = resolve; }));
+          spyOn(session, 'disconnect');
+          return session;
+        });
+        const initPublisherSpy = spyOn(OT, 'initPublisher');
+        const netTest = createNetworkTest(sessionCredentials);
+        const running = netTest.testConnectivity();
+        netTest.stop();
+        const results: ConnectivityTestResults = await running.then(
+          () => { throw new Error('Expected testConnectivity to reject'); },
+          (failure: ConnectivityTestResults) => failure,
+        );
+        expect(results.success).toBe(false);
+        expect(results.failedTests.map(f => f.error.name)).toEqual([ErrorNames.CONNECTIVITY_TEST_ABORTED]);
+        expect(session.disconnect).toHaveBeenCalled();
+        // A connect that settles after the abort must not go on to create a publisher
+        finishConnect(session);
+        await new Promise(resolve => setTimeout(resolve, 50));
+        expect(initPublisherSpy).not.toHaveBeenCalled();
+      }, 5000);
+
+      it('stop() while a publish is pending destroys the publisher and rejects once', async () => {
+        const realInitSession = OT.initSession;
+        const mockPublisher = createMockMedia();
+        let session: any;
+        let finishPublish: () => void = () => undefined;
+        mockAvailableDevices(OT);
+        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
+          session = realInitSession(applicationId, sessionId);
+          mockSessionFlow(session, createMockMedia(),
+            () => new Promise<void>((resolve) => { finishPublish = resolve; }));
+          return session;
+        });
+        spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
+          setTimeout(() => callback(undefined), 0);
+          return mockPublisher;
+        }) as any);
+        const netTest = createNetworkTest(sessionCredentials);
+        const running = netTest.testConnectivity();
+        // Wait until the flow is waiting on session.publish.promise()
+        while (!(session && session.publish.promise.calls.any())) {
+          await new Promise(resolve => setTimeout(resolve, 5));
+        }
+        netTest.stop();
+        const results: ConnectivityTestResults = await running.then(
+          () => { throw new Error('Expected testConnectivity to reject'); },
+          (failure: ConnectivityTestResults) => failure,
+        );
+        expect(results.failedTests.map(f => f.error.name)).toEqual([ErrorNames.CONNECTIVITY_TEST_ABORTED]);
+        expect(mockPublisher.destroy.promise).toHaveBeenCalledTimes(1);
+        expect(session.disconnect).toHaveBeenCalled();
+        // The late publish must not subscribe or settle the test again
+        finishPublish();
+        await new Promise(resolve => setTimeout(resolve, 50));
+        expect(session.subscribe.promise).not.toHaveBeenCalled();
+        expect(mockPublisher.destroy.promise).toHaveBeenCalledTimes(1);
+      }, 5000);
+
+      it('stop() does nothing when no test is running', () => {
+        expect(() => networkTest.stop()).not.toThrow();
+        expect(() => networkTest.stop()).not.toThrow();
+      });
 
       it('should result in a failed test if the API server cannot be reached', (done) => {
         testConnectFailure(OTErrorType.OT_CONNECT_FAILED, 'api').then(done).catch(done.fail);
@@ -214,10 +506,8 @@ describe('NetworkTest', () => {
         const realInitSession = OT.initSession;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -225,7 +515,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callback) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callback: any) => {
           callback(new Error());
         });
         const netTest = createNetworkTest(sessionCredentials);
@@ -246,10 +536,8 @@ describe('NetworkTest', () => {
         const realInitSession = OT.initSession;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -257,7 +545,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callback) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callback: any) => {
           callback(undefined, []);
         });
         const netTest = createNetworkTest(sessionCredentials);
@@ -278,10 +566,8 @@ describe('NetworkTest', () => {
         const realInitSession = OT.initSession;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -308,20 +594,13 @@ describe('NetworkTest', () => {
 
       it('results in a failed test if Session.subscribe() returns an error', (done) => {
         const realInitSession = OT.initSession;
-        const realGetDevices = OT.getDevices;
+        const realGetDevices = (OT as any).getDevices;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          spyOn(session, 'publish').and.callFake((publisher: any, callback: any) => {
-            if (callback) callback(undefined);
-          });
-          spyOn(session, 'subscribe').and.callFake(((stream: any, target: any, config: any, callback: any) => {
-            const error = new Error();
-            callback(error);
-          }) as any);
-          spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          spyOn(session.publish as any, 'promise').and.returnValue(Promise.resolve());
+          (session.subscribe as any).promise = jasmine.createSpy().and.callFake(() => Promise.reject(new Error()));
+          spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -329,7 +608,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callbackFn) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callbackFn: any) => {
           realGetDevices(callbackFn);
         });
         // Mock initPublisher to return a publisher with a stream property
@@ -342,10 +621,8 @@ describe('NetworkTest', () => {
               eventHandlers[event].push(handler);
             }),
             off: jasmine.createSpy('off'),
-            destroy: jasmine.createSpy('destroy').and.callFake(() => {
-              setTimeout(() => {
-                (eventHandlers['destroyed'] || []).forEach(h => h());
-              }, 0);
+            destroy: Object.assign(jasmine.createSpy('destroy'), {
+              promise: jasmine.createSpy('destroy.promise').and.returnValue(Promise.resolve()),
             }),
           };
           if (callback) setTimeout(() => callback(undefined), 0);
@@ -377,11 +654,8 @@ describe('NetworkTest', () => {
         const realInitSession = OT.initSession;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            const error = new Error();
-            error.name = otErrorName;
-            callback(error);
-          });
+          spyOn(session.connect, 'promise').and.returnValue(
+            Promise.reject(Object.assign(new Error(), { name: otErrorName })));
           // Ensure the session has no prior connection so connectToSession doesn't skip connect()
           Object.defineProperty(session, 'connection', { value: undefined, writable: true, configurable: true });
           return session;
@@ -435,7 +709,7 @@ describe('NetworkTest', () => {
           .then(() => done.fail('Expected testQuality to reject'))
           .catch(validateError)
           .finally(done);
-      }, 15000);
+      }, LIVE_QUALITY_TIMEOUT);
 
       it('should return an error if session.connect() gets an authentication error', (done) => {
         testConnectFailure(done, OTErrorType.OT_AUTHENTICATION_ERROR, ErrorNames.CONNECT_TO_SESSION_TOKEN_ERROR);
@@ -453,10 +727,8 @@ describe('NetworkTest', () => {
         const realInitSession = OT.initSession;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -464,7 +736,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callback) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callback: any) => {
           callback(new Error());
         });
         const freshNetworkTest = createNetworkTest(sessionCredentials);
@@ -481,10 +753,8 @@ describe('NetworkTest', () => {
         const realOTGetDevices = OT.getDevices;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -492,7 +762,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callbackFn) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callbackFn: any) => {
           realOTGetDevices((error, devices) => {
             const onlyVideoDevices = devices?.filter(device => device.kind !== 'audioInput');
             callbackFn(error, onlyVideoDevices);
@@ -518,7 +788,7 @@ describe('NetworkTest', () => {
             expect(error!.name).toBeDefined();
           })
           .finally(done);
-      }, 40000);
+      }, LIVE_QUALITY_TIMEOUT);
 
       it('should run a valid test or error when give audiOnly and timeout options', (done) => {
         usedRealSession = true;
@@ -541,7 +811,7 @@ describe('NetworkTest', () => {
           .then(validateResults)
           .catch(validateError)
           .finally(done);
-      }, 15000);
+      }, LIVE_QUALITY_TIMEOUT);
 
       it('should stop the quality test when you call the stop() method', (done) => {
         usedRealSession = true;
@@ -558,12 +828,12 @@ describe('NetworkTest', () => {
           .then(validateStandardResults)
           .catch(validateError)
           .finally(done);
-      }, 15000);
+      }, LIVE_QUALITY_TIMEOUT);
 
       it('should return valid test results or an error when there is no camera', (done) => {
         usedRealSession = true;
         const realOTGetDevices = OT.getDevices;
-        spyOn(OT, 'getDevices').and.callFake((callbackFn) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callbackFn: any) => {
           realOTGetDevices((error, devices) => {
             const onlyAudioDevices = devices?.filter(device => device.kind !== 'videoInput');
             callbackFn(error, onlyAudioDevices);
@@ -586,7 +856,7 @@ describe('NetworkTest', () => {
           .then(validateResults)
           .catch(validateError)
           .finally(done);
-      }, 15000);
+      }, LIVE_QUALITY_TIMEOUT);
 
       it('should return an error if the window.navigator is undefined', (done) => {
         spyOnProperty(window, 'navigator', 'get').and.returnValue(undefined as any);
@@ -642,13 +912,11 @@ describe('NetworkTest', () => {
 
       it('results in a failed test if OT.initPublisher() returns an error', (done) => {
         const realInitSession = OT.initSession;
-        const realGetDevices = OT.getDevices;
+        const realGetDevices = (OT as any).getDevices;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -656,7 +924,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callbackFn) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callbackFn: any) => {
           realGetDevices(callbackFn);
         });
         spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
@@ -674,13 +942,11 @@ describe('NetworkTest', () => {
 
       it('results in a PermissionDeniedError if OT.initPublisher() returns OT_USER_MEDIA_ACCESS_DENIED', (done) => {
         const realInitSession = OT.initSession;
-        const realGetDevices = OT.getDevices;
+        const realGetDevices = (OT as any).getDevices;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -688,7 +954,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callbackFn) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callbackFn: any) => {
           realGetDevices(callbackFn);
         });
         spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
@@ -709,14 +975,12 @@ describe('NetworkTest', () => {
       it('results in a PermissionDeniedError if publisher fires accessDenied event', (done) => {
         let accessDeniedHandler: Function;
         const realInitSession = OT.initSession;
-        const realGetDevices = OT.getDevices;
+        const realGetDevices = (OT as any).getDevices;
         let sessionDisconnectSpy: jasmine.Spy;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          sessionDisconnectSpy = spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          sessionDisconnectSpy = spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -724,7 +988,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callbackFn) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callbackFn: any) => {
           realGetDevices(callbackFn);
         });
         spyOn(OT, 'initPublisher').and.callFake((() => {
@@ -753,12 +1017,8 @@ describe('NetworkTest', () => {
         const realInitSession = OT.initSession;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          spyOn(session, 'publish').and.callFake((publisher: any, callback: any) => {
-            // Simulate successful publish; fire streamCreated on the publisher
-            if (callback) callback(undefined);
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          spyOn(session.publish as any, 'promise').and.callFake((publisher: any) => {
             setTimeout(() => {
               const fakeStream = { streamId: 'mock-stream' };
               publisher.dispatchEvent?.({ type: 'streamCreated', stream: fakeStream });
@@ -768,12 +1028,11 @@ describe('NetworkTest', () => {
               }
               // Trigger any listener registered with publisher.on('streamCreated')
             }, 0);
+            return Promise.resolve(publisher);
           });
-          spyOn(session, 'subscribe').and.callFake(((stream: any, target: any, config: any, callback: any) => {
-            const error = new Error();
-            callback(error);
-          }) as any);
-          spyOn(session, 'disconnect').and.callFake(() => {
+          const subscribeError = new Error('Subscribe failed');
+          (session.subscribe as any).promise = jasmine.createSpy().and.callFake(() => Promise.reject(subscribeError));
+          spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -786,6 +1045,7 @@ describe('NetworkTest', () => {
           .then(() => done.fail('Expected testQuality to reject'))
           .catch((error?: QualityTestError) => {
             expect(error?.name).toBe(ErrorNames.SUBSCRIBE_TO_SESSION_ERROR);
+            expect(error?.message).toBe('Subscribe failed');
             done();
           });
       }, 15000);
@@ -797,10 +1057,8 @@ describe('NetworkTest', () => {
         let sessionDisconnectSpy: jasmine.Spy;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          sessionDisconnectSpy = spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          sessionDisconnectSpy = spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -808,7 +1066,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callback) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callback: any) => {
           callback(new Error('Device enumeration failed'));
         });
         const freshNetworkTest = createNetworkTest(sessionCredentials);
@@ -826,10 +1084,8 @@ describe('NetworkTest', () => {
         let sessionDisconnectSpy: jasmine.Spy;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          sessionDisconnectSpy = spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          sessionDisconnectSpy = spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -837,7 +1093,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callback) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callback: any) => {
           // Return only video devices, no audio devices
           callback(undefined, [
             { kind: 'videoInput', deviceId: 'cam1', label: 'Camera' } as OT.Device,
@@ -855,22 +1111,15 @@ describe('NetworkTest', () => {
 
       it('should disconnect the session on MissingSubscriberError', (done) => {
         const realInitSession = OT.initSession;
-        const realGetDevices = OT.getDevices;
+        const realGetDevices = (OT as any).getDevices;
         let sessionDisconnectSpy: jasmine.Spy;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          spyOn(session, 'publish').and.callFake((publisher: any, callback: any) => {
-            if (callback) callback(undefined);
-          });
-          // subscribe returns undefined subscriber and calls callback async
-          spyOn(session, 'subscribe').and.callFake(((stream: any, target: any, config: any, callback: any) => {
-            setTimeout(() => callback(undefined), 0); // no error, async callback
-            return undefined as any; // subscriber is falsy
-          }) as any);
-          sessionDisconnectSpy = spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          spyOn(session.publish as any, 'promise').and.returnValue(Promise.resolve());
+          // subscribe resolves without a subscriber
+          (session.subscribe as any).promise = jasmine.createSpy().and.returnValue(Promise.resolve(undefined));
+          sessionDisconnectSpy = spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -878,7 +1127,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callbackFn) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callbackFn: any) => {
           realGetDevices(callbackFn);
         });
         // Mock initPublisher to emit streamCreated
@@ -912,21 +1161,14 @@ describe('NetworkTest', () => {
 
       it('should disconnect the session on PublishToSessionError', (done) => {
         const realInitSession = OT.initSession;
-        const realGetDevices = OT.getDevices;
+        const realGetDevices = (OT as any).getDevices;
         let sessionDisconnectSpy: jasmine.Spy;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          spyOn(session, 'publish').and.callFake((publisher: any, callback: any) => {
-            if (callback) {
-              const error = new Error('Publish failed');
-              error.name = 'SOME_UNKNOWN_PUBLISH_ERROR';
-              callback(error);
-            }
-          });
-          sessionDisconnectSpy = spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          spyOn(session.publish as any, 'promise').and.callFake(() =>
+            Promise.reject(Object.assign(new Error('Publish failed'), { name: 'SOME_UNKNOWN_PUBLISH_ERROR' })));
+          sessionDisconnectSpy = spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -934,7 +1176,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callbackFn) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callbackFn: any) => {
           realGetDevices(callbackFn);
         });
         spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
@@ -957,21 +1199,14 @@ describe('NetworkTest', () => {
 
       it('should disconnect the session on PublishToSessionNotConnectedError', (done) => {
         const realInitSession = OT.initSession;
-        const realGetDevices = OT.getDevices;
+        const realGetDevices = (OT as any).getDevices;
         let sessionDisconnectSpy: jasmine.Spy;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          spyOn(session, 'publish').and.callFake((publisher: any, callback: any) => {
-            if (callback) {
-              const error = new Error('Not connected');
-              error.name = 'NOT_CONNECTED';
-              callback(error);
-            }
-          });
-          sessionDisconnectSpy = spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          spyOn(session.publish as any, 'promise').and.callFake(() =>
+            Promise.reject(Object.assign(new Error('Not connected'), { name: 'NOT_CONNECTED' })));
+          sessionDisconnectSpy = spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -979,7 +1214,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callbackFn) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callbackFn: any) => {
           realGetDevices(callbackFn);
         });
         spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
@@ -1002,21 +1237,14 @@ describe('NetworkTest', () => {
 
       it('should disconnect the session on PublishToSessionPermissionOrTimeoutError', (done) => {
         const realInitSession = OT.initSession;
-        const realGetDevices = OT.getDevices;
+        const realGetDevices = (OT as any).getDevices;
         let sessionDisconnectSpy: jasmine.Spy;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          spyOn(session, 'publish').and.callFake((publisher: any, callback: any) => {
-            if (callback) {
-              const error = new Error('Unable to publish');
-              error.name = 'UNABLE_TO_PUBLISH';
-              callback(error);
-            }
-          });
-          sessionDisconnectSpy = spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          spyOn(session.publish as any, 'promise').and.callFake(() =>
+            Promise.reject(Object.assign(new Error('Unable to publish'), { name: 'UNABLE_TO_PUBLISH' })));
+          sessionDisconnectSpy = spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -1024,7 +1252,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callbackFn) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callbackFn: any) => {
           realGetDevices(callbackFn);
         });
         spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
@@ -1050,12 +1278,9 @@ describe('NetworkTest', () => {
         let publishSpy: jasmine.Spy;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            const error = new Error();
-            error.name = 'OT_AUTHENTICATION_ERROR';
-            callback(error);
-          });
-          publishSpy = spyOn(session, 'publish');
+          spyOn(session.connect, 'promise').and.returnValue(
+            Promise.reject(Object.assign(new Error(), { name: 'OT_AUTHENTICATION_ERROR' })));
+          publishSpy = spyOn(session.publish as any, 'promise');
           // Ensure the session has no prior connection
           Object.defineProperty(session, 'connection', { value: undefined, writable: true, configurable: true });
           return session;
@@ -1075,16 +1300,14 @@ describe('NetworkTest', () => {
       it('should disconnect the session when publisher fires mediaStopped event', (done) => {
         let mediaStoppedHandler: Function;
         const realInitSession = OT.initSession;
-        const realGetDevices = OT.getDevices;
+        const realGetDevices = (OT as any).getDevices;
         let sessionDisconnectSpy: jasmine.Spy;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
-          spyOn(session, 'connect').and.callFake((token, callback) => {
-            callback(undefined);
-          });
-          // Mock publish to never call its callback (simulates publish in progress)
-          spyOn(session, 'publish').and.callFake(() => {});
-          sessionDisconnectSpy = spyOn(session, 'disconnect').and.callFake(() => {
+          spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
+          // Mock publish to remain pending while media access is revoked
+          spyOn(session.publish as any, 'promise').and.returnValue(new Promise(() => {}));
+          sessionDisconnectSpy = spyOn(session as any, 'disconnect').and.callFake(() => {
             setTimeout(() => {
               (session as any).dispatchEvent(
                 new (OT as any).SessionDisconnectEvent('sessionDisconnected', 'clientDisconnected'));
@@ -1092,7 +1315,7 @@ describe('NetworkTest', () => {
           });
           return session;
         });
-        spyOn(OT, 'getDevices').and.callFake((callbackFn) => {
+        spyOn(OT as any, 'getDevices').and.callFake((callbackFn: any) => {
           realGetDevices(callbackFn);
         });
         spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
