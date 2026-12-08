@@ -28,6 +28,7 @@ import getUpdateCallbackStats from './helpers/getUpdateCallbackStats';
 import { PermissionDeniedError, UnsupportedResolutionError } from '../errors';
 import { InitSessionOptions, SessionCredentials } from '../types/session';
 import { PublisherStats } from '../types/publisher';
+import { TestTiming, getTestTiming } from '../types/timing';
 
 const FULL_HD_WIDTH = 1920;
 const FULL_HD_HEIGHT = 1080;
@@ -40,10 +41,12 @@ interface QualityTestResultsBuilder {
   credentials: SessionCredentials;
   mosScore?: number;
   bandwidth?: Bandwidth;
+  startTime: number;
+  timeoutMs: number;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-interface
-export interface QualityTestResults extends HasAudioVideo<AverageStats> {
+export interface QualityTestResults extends HasAudioVideo<AverageStats>, TestTiming {
   networkCondition?: OT.NetworkCondition;
   networkDegradationSource?: OT.NetworkDegradationSource;
 }
@@ -60,14 +63,20 @@ type QualityTestContext = {
   options?: NetworkTestOptions;
   onUpdate?: UpdateCallback;
   audioOnlyFallback?: boolean;
+  isTimedOut?: () => boolean;
+  enforceDuration?: boolean;
+  startTime: number;
+  timeoutMs: number;
+  deadline?: number;
 };
 
 let audioOnly = false; // By default, the initial test is audio-video
 let testTimeout: number;
 let stopTest: Function | undefined;
 let stopTestTimeoutId: number;
-let stopTestTimeoutCompleted = false;
 let stopTestCalled = false;
+let activeQualitySession: OT.Session | undefined;
+let activeMOSState: MOSState | undefined;
 /**
  * If not already connected, connect to the Vonage Video API Session
  */
@@ -142,7 +151,7 @@ function validateDevices(OTInstance: typeof OT, options?: NetworkTestOptions): P
         reject(new e.NoAudioCaptureDevicesError());
         return;
       }
-      if (!options?.fullHd) {
+      if (!options?.fullHd || (options.videoSource as any) instanceof MediaStreamTrack) {
         resolve(availableDevices);
         return;
       }
@@ -157,9 +166,17 @@ function validateDevices(OTInstance: typeof OT, options?: NetworkTestOptions): P
 /**
  * Create a test publisher and subscribe to the publihser's stream
  */
-function publishAndSubscribe(OTInstance: typeof OT, options?: NetworkTestOptions) {
+function publishAndSubscribe(
+  OTInstance: typeof OT,
+  options?: NetworkTestOptions,
+  isTimedOut: () => boolean = () => false,
+) {
   return (session: OT.Session): Promise<PublisherSubscriber> =>
     new Promise((resolve, reject) => {
+      if (isTimedOut()) {
+        reject(new e.QualityTestTimeoutError());
+        return;
+      }
       const disconnectAndReject = (rejectError: Error) => {
         disconnectFromSession(session).then(() => {
           reject(rejectError);
@@ -176,6 +193,9 @@ function publishAndSubscribe(OTInstance: typeof OT, options?: NetworkTestOptions
 
       validateDevices(OTInstance, options)
         .then((availableDevices: AvailableDevices) => {
+          if (isTimedOut()) {
+            return disconnectAndReject(new e.QualityTestTimeoutError());
+          }
           if (!Object.keys(availableDevices.video).length) {
             audioOnly = true;
           }
@@ -204,6 +224,9 @@ function publishAndSubscribe(OTInstance: typeof OT, options?: NetworkTestOptions
             }
 
             try {
+              if (isTimedOut()) {
+                return disconnectAndReject(new e.QualityTestTimeoutError());
+              }
               await session.publish.promise(publisher);
             } catch (publishError) {
               const otError = publishError as OT.OTError;
@@ -226,12 +249,18 @@ function publishAndSubscribe(OTInstance: typeof OT, options?: NetworkTestOptions
           });
 
           publisher.on('streamCreated', async (event: StreamCreatedEvent) => {
+            if (isTimedOut()) {
+              return disconnectAndReject(new e.QualityTestTimeoutError());
+            }
             try {
               const subscriber = await session.subscribe.promise(
                 event.stream,
                 containerDiv,
                 { testNetwork: true, insertMode: 'append', subscribeToAudio: true, subscribeToVideo: true },
               );
+              if (isTimedOut()) {
+                return disconnectAndReject(new e.QualityTestTimeoutError());
+              }
               resolve({ publisher, subscriber });
             } catch (error) {
               const subscribeError = error as Error;
@@ -249,9 +278,15 @@ function subscribeToTestStream(
   OTInstance: typeof OT,
   session: OT.Session,
   credentials: SessionCredentials,
-  options?: NetworkTestOptions): Promise<PublisherSubscriber> {
+  options?: NetworkTestOptions,
+  isTimedOut: () => boolean = () => false): Promise<PublisherSubscriber> {
   return connectToSession(session, credentials.token)
-    .then(publishAndSubscribe(OTInstance, options));
+    .then((connectedSession) => {
+      if (isTimedOut()) {
+        throw new e.QualityTestTimeoutError();
+      }
+      return publishAndSubscribe(OTInstance, options, isTimedOut)(connectedSession);
+    });
 }
 
 function buildResults(builder: QualityTestResultsBuilder): QualityTestResults {
@@ -275,6 +310,7 @@ function buildResults(builder: QualityTestResultsBuilder): QualityTestResults {
   const networkDegradationSource = lastSubscriberStats?.mediaLink?.networkDegradationSource;
 
   return {
+    ...getTestTiming(builder.startTime, builder.timeoutMs),
     audio: pick(baseProps, builder.state.stats.audio),
     video: pick(baseProps.concat([
       'frameRate', 'qualityLimitationReason', 'recommendedResolution', 'recommendedFrameRate', 'mediaRouting',
@@ -345,9 +381,14 @@ function checkSubscriberQuality({
   options,
   onUpdate,
   audioOnlyFallback,
+  isTimedOut,
+  enforceDuration,
+  startTime,
+  timeoutMs,
+  deadline,
 }: QualityTestContext): Promise<QualityTestResults> {
 
-  let mosEstimatorTimeoutId: number;
+  let mosEstimatorTimeoutId: number | undefined;
 
   return new Promise((resolve, reject) => {
     const disconnectAndReject = (rejectError: Error) => {
@@ -355,8 +396,11 @@ function checkSubscriberQuality({
         reject(rejectError);
       });
     };
-    subscribeToTestStream(OTInstance, session, credentials, options)
+    subscribeToTestStream(OTInstance, session, credentials, options, isTimedOut)
       .then(({ publisher, subscriber }: PublisherSubscriber) => {
+        if (isTimedOut?.()) {
+          return disconnectAndReject(new e.QualityTestTimeoutError());
+        }
         addSessionInfo(otLogging, session, credentials);
         if (!subscriber) {
           return disconnectAndReject(new e.MissingSubscriberError());
@@ -367,6 +411,8 @@ function checkSubscriberQuality({
             state: new MOSState(audioOnlyFallback),
             ... { subscriber },
             ... { credentials },
+            startTime,
+            timeoutMs,
           };
 
           const getStatsListener = (
@@ -385,14 +431,17 @@ function checkSubscriberQuality({
 
           publisher.on('streamDestroyed', (event: OT.Event<'streamDestroyed', OT.Publisher>) => {
             if ((event as any).reason === 'mediaStopped') {
-              clearTimeout(mosEstimatorTimeoutId);
+              if (mosEstimatorTimeoutId !== undefined) {
+                clearTimeout(mosEstimatorTimeoutId);
+              }
               disconnectAndReject(new e.MediaAccessRevokedError());
             }
           });
 
           const processResults = () => {
             const audioVideoResults: QualityTestResults = buildResults(builder);
-            if (!audioOnly && !isAudioQualityAcceptable(audioVideoResults) && !stopTestCalled) {
+            const measurementComplete = enforceDuration && Date.now() - startTime >= timeoutMs;
+            if (!audioOnly && !measurementComplete && !isAudioQualityAcceptable(audioVideoResults) && !stopTestCalled) {
               audioOnly = true;
               // Preserve video results from the initial audio-video run before
               // restarting in audio-only mode so that mediaRouting remains stable.
@@ -406,19 +455,25 @@ function checkSubscriberQuality({
                 options,
                 onUpdate,
                 audioOnlyFallback: true,
+                isTimedOut,
+                enforceDuration,
+                startTime,
+                timeoutMs,
+                deadline,
               })
                 .then((results: QualityTestResults) => {
                   results.video = videoResults;
                   resolve(results);
-                });
+                })
+                .catch(reject);
             } else {
-              session.on('sessionDisconnected', () => {
-                resolve(audioVideoResults);
-                session.off();
-              });
-              cleanSubscriber(session, subscriber)
+              const cleanup = cleanSubscriber(session, subscriber)
                 .then(() => cleanPublisher(session, publisher))
                 .then(() => session.disconnect());
+              Promise.race([
+                cleanup,
+                new Promise<void>(resolveCleanup => window.setTimeout(resolveCleanup, 1000)),
+              ]).then(() => resolve(audioVideoResults));
             }
           };
 
@@ -428,17 +483,22 @@ function checkSubscriberQuality({
           };
 
           const resultsCallback: MOSResultsCallback = () => {
+            if (enforceDuration && Date.now() - startTime < timeoutMs) {
+              return;
+            }
             clearTimeout(mosEstimatorTimeoutId);
             processResults();
           };
 
+          activeMOSState = builder.state;
           subscriberMOS(builder.state, subscriber, publisher, getStatsListener, resultsCallback);
 
-          mosEstimatorTimeoutId = window.setTimeout(processResults, testTimeout);
+          if (deadline === undefined) {
+            mosEstimatorTimeoutId = window.setTimeout(processResults, testTimeout);
+          }
 
           window.clearTimeout(stopTestTimeoutId);
           stopTestTimeoutId = window.setTimeout(() => {
-            stopTestTimeoutCompleted = true;
             if (stopTestCalled && stopTest) {
               stopTest();
             }
@@ -471,25 +531,53 @@ export function testQuality(
   otLogging: OTKLogger,
   options?: NetworkTestOptions,
   onUpdate?: UpdateCallback,
+  timeoutOverride?: number,
+  deadlineOverride?: number,
 ): Promise<QualityTestResults> {
 
-  stopTestTimeoutCompleted = false;
+  stopTest = undefined;
   stopTestCalled = false;
+  const startTime = Date.now();
   return new Promise((resolve, reject) => {
     audioOnly = !!(options && options.audioOnly);
-    testTimeout = audioOnly ? config.getStatsAudioOnlyDuration :
-      config.getStatsVideoAndAudioTestDuration;
-    if (options && options.timeout) {
+    testTimeout = timeoutOverride ?? (audioOnly ? config.getStatsAudioOnlyDuration :
+      config.getStatsVideoAndAudioTestDuration);
+    if (timeoutOverride === undefined && options && options.timeout) {
       testTimeout = Math.min(testTimeout, options.timeout, 30000);
     }
+    let session: OT.Session | undefined;
+    let timedOut = false;
+    let settled = false;
     const onSuccess = (results: QualityTestResults) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+      }
+      window.clearTimeout(stopTestTimeoutId);
       stopTest = undefined;
+      activeQualitySession = undefined;
+      activeMOSState?.clearInterval();
+      activeMOSState = undefined;
       otLogging.logEvent({ action: 'testQuality', variation: 'Success' });
       resolve(results);
     };
 
     const onError = (error: Error) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+      }
+      window.clearTimeout(stopTestTimeoutId);
       stopTest = undefined;
+      activeQualitySession = undefined;
+      activeMOSState?.clearInterval();
+      activeMOSState = undefined;
       otLogging.logEvent({
         action: 'testQuality',
         variation: 'Failure',
@@ -501,8 +589,33 @@ export function testQuality(
       reject(error);
     };
 
+    let timeoutId: number | undefined;
+    const handleTimeout = () => {
+      if (stopTest) {
+        stopTestCalled = true;
+        stopTest();
+        return;
+      }
+      timedOut = true;
+      stopTestCalled = true;
+      try {
+        session?.disconnect();
+      } catch (error) {
+        // The timeout error is the result exposed to callers.
+      }
+      onError(new e.QualityTestTimeoutError());
+    };
+    if (deadlineOverride !== undefined) {
+      timeoutId = window.setTimeout(handleTimeout, Math.max(0, deadlineOverride - Date.now()));
+    } else if (timeoutOverride === undefined) {
+      timeoutId = window.setTimeout(handleTimeout, testTimeout);
+    }
+
     validateBrowser()
       .then(() => {
+        if (timedOut || stopTestCalled) {
+          throw new e.QualityTestTimeoutError();
+        }
         let sessionOptions: InitSessionOptions = {};
         if (options && options.initSessionOptions) {
           sessionOptions = options.initSessionOptions;
@@ -513,7 +626,8 @@ export function testQuality(
             sessionOptions.proxyUrl = options.proxyServerUrl;
           }
         }
-        const session = OTInstance.initSession(credentials.applicationId, credentials.sessionId, sessionOptions);
+        session = OTInstance.initSession(credentials.applicationId, credentials.sessionId, sessionOptions);
+        activeQualitySession = session;
         checkSubscriberQuality({
           OTInstance,
           session,
@@ -521,6 +635,11 @@ export function testQuality(
           otLogging,
           options,
           onUpdate,
+          isTimedOut: () => timedOut || stopTestCalled,
+          enforceDuration: timeoutOverride !== undefined,
+          startTime,
+          timeoutMs: testTimeout,
+          deadline: deadlineOverride,
         })
           .then(onSuccess)
           .catch(onError);
@@ -531,7 +650,12 @@ export function testQuality(
 
 export function stopQualityTest() {
   stopTestCalled = true;
-  if (stopTestTimeoutCompleted && stopTest) {
+  if (stopTest) {
     stopTest();
+  }
+  try {
+    activeQualitySession?.disconnect();
+  } catch (error) {
+    // Cleanup is best effort.
   }
 }

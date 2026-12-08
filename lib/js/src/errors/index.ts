@@ -43,6 +43,12 @@ export class InvalidOnUpdateCallback extends NetworkTestError {
       ErrorNames.INVALID_ON_UPDATE_CALLBACK);
   }
 }
+
+export class WorkflowTestTimeoutError extends NetworkTestError {
+  constructor() {
+    super('The combined network test exceeded its safety deadline.', ErrorNames.WORKFLOW_TEST_TIMEOUT);
+  }
+}
 export class PermissionDeniedError extends NetworkTestError {
   constructor() {
     super('Precall failed to acquire camera due to a permissions error.',

@@ -12,7 +12,6 @@ const prevBitsReceived = {
 };
 var stopBtnTimeout;
 var stopTestBtn = document.getElementById('stop_test');
-
 export function init(audioOnly) {
   audioOnlyTest = audioOnly;
   document.getElementById('quality_status_container').style.display = 'block';
@@ -81,8 +80,11 @@ export function displayTestConnectivityResults(results) {
   if (results.success) {
     statusText = 'Passed';
     statusIconEl.src = 'assets/icon_pass.svg';
-  } else {
+  } else if (results.failedTests?.length) {
     statusText = 'Failed tests: ' + convertFailedTestsToString(results.failedTests);
+    statusIconEl.src = 'assets/icon_error.svg';
+  } else {
+    statusText = results.message || 'Connectivity test failed.';
     statusIconEl.src = 'assets/icon_error.svg';
   }
   statusMessageEl.textContent = statusText;
@@ -125,7 +127,7 @@ function rateMosScore(mos) {
   return 'Bad';
 }
 
-export function displayTestQualityResults(error, results) {
+export function displayTestQualityResults(error, results, workflowResults) {
   hideStopButton();
   showRetryButton();
   const statusContainerEl = document.getElementById('quality_status_container');
@@ -138,6 +140,19 @@ export function displayTestQualityResults(error, results) {
     statusEl.textContent = error.message;
     statusIconEl.src = 'assets/icon_error.svg';
     return;
+  }
+
+  const timing = workflowResults || results;
+  const timingEl = document.getElementById('test-timing');
+  if (timingEl && timing) {
+    if (workflowResults) {
+      timingEl.textContent = `Quality measurement: ${(results.durationMs / 1000).toFixed(1)}s | `
+        + `Total workflow: ${(timing.durationMs / 1000).toFixed(1)}s`;
+    } else {
+      const exceeded = timing.timeoutExceededMs ?
+        ` (${(timing.timeoutExceededMs / 1000).toFixed(1)}s over target)` : '';
+      timingEl.textContent = `Completed in ${(timing.durationMs / 1000).toFixed(1)}s${exceeded}`;
+    }
   }
 
   statusEl.textContent = 'Test complete.';
