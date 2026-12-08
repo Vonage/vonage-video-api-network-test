@@ -696,15 +696,9 @@ index 665e722..66303b4 100644
   */
  export function testQuality(
    OTInstance: typeof OT,
-@@ -513,7 +513,7 @@ export function testQuality(
-             sessionOptions.proxyUrl = options.proxyServerUrl;
-           }
-         }
+@@ -629,1 +629,1 @@
 -        session = OTInstance.initSession(credentials.applicationId, credentials.sessionId, sessionOptions);
 +        session = OTInstance.initSession(credentials.apiKey, credentials.sessionId, sessionOptions);
-         checkSubscriberQuality({
-           OTInstance,
-           session,
 diff --git a/lib/js/src/types/session.ts b/lib/js/src/types/session.ts
 index cfa3017..187525d 100644
 --- a/lib/js/src/types/session.ts
