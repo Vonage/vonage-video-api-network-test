@@ -1,6 +1,6 @@
 {
   "name": "vonage-network-test-sample",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Vonage Video API Network Test Sample App",
   "scripts": {
     "build": "webpack --config webpack.config.js",

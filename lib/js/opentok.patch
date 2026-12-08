@@ -364,21 +364,6 @@ index f7d4cd8..8920285 100644
  
  #### testQuality() errors
  
-@@ -577,10 +578,10 @@ method has a `name` property set to one of the following:
- | -------------------------------------------------------------- | ----------- |
- |   `INVALID_ON_UPDATE_CALLBACK` | The `updateCallback` parameter is invalid. It must be a function that accepts a single parameter. |
- |   `UNSUPPORTED_BROWSER`  | The test is running on an unsupported browser (see [Supported browsers](#supported-browsers)). | 
--|   `CONNECT_TO_SESSION_ERROR` | The test failed to connect to the test Vonage Video API session due to a network error. | 
--|   `CONNECT_TO_SESSION_TOKEN_ERROR` | The test failed to connect to the test Vonage Video API session due to an invalid token. | 
--|   `CONNECT_TO_SESSION_ID_ERROR` | The test failed to connect to the test Vonage Video API session due to an invalid session ID. | 
--|   `CONNECT_TO_SESSION_NETWORK_ERROR` | The test failed to connect to the test Vonage Video API session due to a network error. | 
-+|   `CONNECT_TO_SESSION_ERROR` | The test failed to connect to the test OpenTok session due to a network error. |
-+|   `CONNECT_TO_SESSION_TOKEN_ERROR` | The test failed to connect to the test OpenTok session due to an invalid token. |
-+|   `CONNECT_TO_SESSION_ID_ERROR` | The test failed to connect to the test OpenTok session due to an invalid session ID. |
-+|   `CONNECT_TO_SESSION_NETWORK_ERROR` | The test failed to connect to the test OpenTok session due to a network error. |
- |   `FAILED_TO_OBTAIN_MEDIA_DEVICES` | The test failed to obtain media devices (a camera or microphone). | 
- |   `NO_AUDIO_CAPTURE_DEVICES` | The browser cannot access a microphone. | 
- |   `NO_VIDEO_CAPTURE_DEVICES` | The browser cannot access a camera. | 
 @@ -616,8 +617,8 @@ limit the range of scores from 1.0 to 4.5.
  | 1.7 - 2.39 | Poor      |
  | 1.0 - 1.69 | Bad       |
@@ -719,8 +704,8 @@ index 665e722..66303b4 100644
              sessionOptions.proxyUrl = options.proxyServerUrl;
            }
          }
--        const session = OTInstance.initSession(credentials.applicationId, credentials.sessionId, sessionOptions);
-+        const session = OTInstance.initSession(credentials.apiKey, credentials.sessionId, sessionOptions);
+-        session = OTInstance.initSession(credentials.applicationId, credentials.sessionId, sessionOptions);
++        session = OTInstance.initSession(credentials.apiKey, credentials.sessionId, sessionOptions);
          checkSubscriberQuality({
            OTInstance,
            session,

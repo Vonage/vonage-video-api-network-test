@@ -20,6 +20,10 @@ import {
   type QualityTestResults,
 } from './testQuality';
 import {
+  testConnectivityAndQuality,
+  type NetworkTestWorkflowResults,
+} from './testWorkflow';
+import {
   IncompleteSessionCredentialsError,
   InvalidOnUpdateCallback,
   MissingOpenTokInstanceError,
@@ -40,6 +44,7 @@ export interface NetworkTestOptions {
 
 export type { QualityTestResults } from './testQuality';
 export type { ConnectivityTestResults } from './testConnectivity';
+export type { NetworkTestWorkflowResults } from './testWorkflow';
 
 export default class NetworkTest {
   credentials: SessionCredentials;
@@ -125,6 +130,22 @@ export default class NetworkTest {
    */
   testQuality(updateCallback?: UpdateCallback): Promise<QualityTestResults> {
     this.otLogging.logEvent({ action: 'testQuality', variation: 'Attempt' });
+    this.validateUpdateCallback(updateCallback);
+    return testQuality(
+      this.OTInstance, this.credentials, this.otLogging, this.options, updateCallback);
+  }
+
+  /**
+   * Runs connectivity and quality checks in sequence under one workflow deadline.
+   */
+  testConnectivityAndQuality(updateCallback?: UpdateCallback): Promise<NetworkTestWorkflowResults> {
+    this.otLogging.logEvent({ action: 'testConnectivityAndQuality', variation: 'Attempt' });
+    this.validateUpdateCallback(updateCallback);
+    return testConnectivityAndQuality(
+      this.OTInstance, this.credentials, this.otLogging, this.options, updateCallback);
+  }
+
+  private validateUpdateCallback(updateCallback?: UpdateCallback) {
     if (updateCallback) {
       if (typeof updateCallback !== 'function' || updateCallback.length !== 1) {
         this.otLogging.logEvent({
@@ -140,8 +161,6 @@ export default class NetworkTest {
         throw new InvalidOnUpdateCallback();
       }
     }
-    return testQuality(
-      this.OTInstance, this.credentials, this.otLogging, this.options, updateCallback);
   }
 
   /**

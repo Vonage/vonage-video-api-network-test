@@ -153,8 +153,10 @@ videoNetworkTest.testQuality(function updateCallback(stats) {
 });
 ```
 
-This code uses Promises returned by the `OTNetworkTest.testConnectivity()`
-and `OTNetworkTest.testQuality()` methods. Alternatively, you can pass completion
+The library provides a combined `testConnectivityAndQuality()` workflow. It runs connectivity first and quality second under one configured timeout. The workflow resolves with both results when the tests finish within that timeout and rejects with `ErrorNames.WORKFLOW_TEST_TIMEOUT` when the timeout is reached while an SDK operation is still pending.
+
+This code uses Promises returned by the `OTNetworkTest.testConnectivity()`,
+`OTNetworkTest.testQuality()`, and `OTNetworkTest.testConnectivityAndQuality()` methods. Alternatively, you can pass completion
 handler functions into each of these methods.
 
 See the following section for details on using the test results.
@@ -174,7 +176,7 @@ Update: **Firefox** has been removed from the list of supported browsers for the
 
 ## API reference
 
-The OTNetworkTest NPM module includes three public methods:
+The OTNetworkTest NPM module includes four public methods:
 
 * The OTNetworkTest() constructor method
 
@@ -182,7 +184,15 @@ The OTNetworkTest NPM module includes three public methods:
 
 * The `OTNetworkTest.testQuality()` method
 
-### OTNetworkTest() constructor
+* The `OTNetworkTest.testConnectivityAndQuality()` method
+
+### OTNetworkTest.testConnectivityAndQuality(updateCallback)
+
+Runs `testConnectivity()` followed by `testQuality()`. The configured timeout controls the quality measurement duration. The workflow resolves with an object containing
+`connectivity` and `quality` results. The combined `durationMs` includes connectivity setup and quality measurement. The workflow rejects with `ErrorNames.WORKFLOW_TEST_TIMEOUT` only when an SDK operation remains pending beyond its safety deadline.
+
+Connectivity and quality results include timing properties. `timeoutExceededMs` on the combined result compares the total workflow duration with the configured quality measurement duration.
+
 
 The `OTNetworkTest()` constructor includes the following parameters:
 
@@ -232,8 +242,11 @@ The `OTNetworkTest()` constructor includes the following parameters:
     30000 (30 seconds). (Values outside of this range are ignored.) If you do not set this value,
     the `testQuality()` test will run for approximately 30 seconds for an audio-video test or for 10 seconds for an audio-only test.
 
-    The timeout period begins when the quality test starts publishing (after the user grants
-    access to the camera and microphone).
+    The timeout period begins when `testQuality()` is called, including browser validation,
+    session connection, device setup, publishing, and subscribing.
+
+    If setup or measurement does not complete before the timeout, the promise is rejected
+    with `ErrorNames.QUALITY_TEST_TIMEOUT` and the test session is released.
 
     Setting a lower timeout duration may result in less accurate results, including MOS ratings.
 
@@ -575,6 +588,7 @@ method has a `name` property set to one of the following:
 
 | Error.name property set to this property of ErrorNames | Description |
 | -------------------------------------------------------------- | ----------- |
+|   `QUALITY_TEST_TIMEOUT` | The quality test exceeded its configured timeout during setup or measurement. |
 |   `INVALID_ON_UPDATE_CALLBACK` | The `updateCallback` parameter is invalid. It must be a function that accepts a single parameter. |
 |   `UNSUPPORTED_BROWSER`  | The test is running on an unsupported browser (see [Supported browsers](#supported-browsers)). | 
 |   `CONNECT_TO_SESSION_ERROR` | The test failed to connect to the test Vonage Video API session due to a network error. | 
