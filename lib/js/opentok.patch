@@ -696,9 +696,13 @@ index 665e722..66303b4 100644
   */
  export function testQuality(
    OTInstance: typeof OT,
-@@ -629,1 +629,1 @@
+@@ -627,5 +627,5 @@
+           }
+         }
 -        session = OTInstance.initSession(credentials.applicationId, credentials.sessionId, sessionOptions);
 +        session = OTInstance.initSession(credentials.apiKey, credentials.sessionId, sessionOptions);
+         activeQualitySession = session;
+         checkSubscriberQuality({
 diff --git a/lib/js/src/types/session.ts b/lib/js/src/types/session.ts
 index cfa3017..187525d 100644
 --- a/lib/js/src/types/session.ts
