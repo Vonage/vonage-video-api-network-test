@@ -664,15 +664,11 @@ diff --git a/lib/js/src/testQuality/index.ts b/lib/js/src/testQuality/index.ts
 index 665e722..66303b4 100644
 --- a/lib/js/src/testQuality/index.ts
 +++ b/lib/js/src/testQuality/index.ts
-@@ -69,7 +69,7 @@ let stopTestTimeoutId: number;
- let stopTestTimeoutCompleted = false;
- let stopTestCalled = false;
+@@ -80,3 +80,3 @@
  /**
 - * If not already connected, connect to the Vonage Video API Session
 + * If not already connected, connect to the OpenTok Session
   */
- async function connectToSession(session: OT.Session, token: string): Promise<OT.Session> {
-   if (session.connection) {
 @@ -96,7 +96,7 @@ async function connectToSession(session: OT.Session, token: string): Promise<OT.
   * Checks for camera support for a given resolution.
   *
