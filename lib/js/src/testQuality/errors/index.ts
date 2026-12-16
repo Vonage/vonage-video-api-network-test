@@ -18,6 +18,12 @@ export class QualityTestError extends NetworkTestError {
   }
 }
 
+export class QualityTestTimeoutError extends QualityTestError {
+  constructor() {
+    super('The quality test timed out before it completed.', ErrorNames.QUALITY_TEST_TIMEOUT);
+  }
+}
+
 /**
  * Browser Error
  */

@@ -215,6 +215,21 @@ describe('subscriberMOS', () => {
       mockSubscriber.stream = { videoDimensions: { width: 640, height: 480 } };
     }
 
+    it('does not finish when bitrate becomes steady before the measurement duration', async () => {
+      setupPublisherMock();
+
+      mockSubscriber.getStats.and.callFake((cb: any) => cb(undefined, createSubscriberStat(1000)));
+      subscriberMOS(mosState, mockSubscriber, mockPublisher, undefined, mockCallback);
+
+      for (let i = 0; i < 6; i += 1) {
+        capturedIntervalCallback!();
+        await flushPromises();
+      }
+
+      expect(mockCallback).not.toHaveBeenCalled();
+      expect(mosState.intervalId).toBe(99);
+    });
+
     it('calculates audio score of 1 when totalAudioPackets is zero between samples', async () => {
       setupPublisherMock();
 

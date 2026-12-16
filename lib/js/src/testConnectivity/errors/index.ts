@@ -28,6 +28,12 @@ export class APIConnectivityError extends ConnectivityError {
   }
 }
 
+export class ConnectivityTestTimeoutError extends ConnectivityError {
+  constructor() {
+    super('The connectivity test timed out before it completed.', ErrorNames.CONNECTIVITY_TEST_TIMEOUT);
+  }
+}
+
 /**
  * Session Errors
  */
