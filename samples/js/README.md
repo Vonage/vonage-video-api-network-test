@@ -51,18 +51,9 @@ Make sure you have configured the app (see the previous section). Then:
 The app instantiates an `OTNetworkTest` object, passing in the application ID, session ID and token you
 set in the config.js file. (See "Configuring the app" above.)
 
-Then it calls the `testConnectivity()` method of the `OTNetworkTest` object. The completion handler
-for the method displays the test results. The results indicate whether the test succeeded, and if
-not, which tests failed. Or, if there was an error in calling the method, the results indicate
-that. 
+Then it calls the combined `testConnectivityAndQuality()` method. The test duration is entered in seconds in the sample UI and defaults to 30 seconds. The workflow returns connectivity and quality results together, including the total duration and any time beyond the configured target. The app displays that timing information after completion.
 
-Then the app calls the `testQuality()` method of the `OTNetworkTest` object. The completion handler
-for the method displays the test results. The results display the resulting MOS estimate, the audio
-statistics, and the video statistics. Or, if the test failed, the results indicate that.
-
-While the quality test is running, the `updateCallback` function passed into the `testQuality()`
-method is invoked. The intermediate audio and video statistics are passed into that method, and
-the app displays the audio and video bitrate in a graph.
+While the quality test is running, the `updateCallback` function passed into the combined method is invoked. The intermediate audio and video statistics are passed into that method, and the app displays the audio and video bitrate in a graph.
 
 ## Opentok support
 In order to build a sample app that uses Opentok:

@@ -20,12 +20,13 @@ import { mapErrors, FailureCase } from './errors/mapping';
 import { getOr } from '../util';
 import { SessionCredentials, InitSessionOptions } from '../types/session';
 import { PermissionDeniedError } from '../errors';
+import { TestTiming, getTestTiming } from '../types/timing';
 
 type AV = 'audio' | 'video';
 type DeviceMap = { [deviceId: string]: OT.Device };
 type AvailableDevices = { audio: DeviceMap; video: DeviceMap };
 
-export type ConnectivityTestResults = {
+export type ConnectivityTestResults = TestTiming & {
   success: boolean;
   failedTests: FailureCase[];
 };
@@ -339,7 +340,7 @@ function checkLoggingServer(OTInstance: typeof OT, options?: NetworkTestOptions)
       `${options.proxyServerUrl}/${loggingUrl.replace('https://', '')}` || loggingUrl;
     const handleError = () => reject(new e.LoggingServerConnectionError());
 
-    axios.post(url)
+    axios.post(url, undefined, { timeout: 10000 })
       .then(response => response.status === 200 ? resolve() : handleError())
       .catch(handleError);
 
@@ -383,7 +384,10 @@ export function testConnectivity(
 ): Promise<ConnectivityTestResults> {
   return new Promise((resolve, reject) => {
     const resources: Resources = { aborted: false, cleanup: Promise.resolve() };
+    const startTime = Date.now();
+    const timeoutMs = options?.timeout ?? 0;
     let settled = false;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
     // Returns false if the test already ended, so the outcome is only reported once
     const settle = (): boolean => {
@@ -391,6 +395,7 @@ export function testConnectivity(
         return false;
       }
       settled = true;
+      clearTimeout(timeoutId);
       abortHooks.delete(abort);
       return true;
     };
@@ -410,7 +415,8 @@ export function testConnectivity(
         ...messagingFailure ? mapErrors(new e.FailedMessagingServerTestError()) : [],
       ];
 
-      const results = {
+      const results: ConnectivityTestResults = {
+        ...getTestTiming(startTime, timeoutMs),
         failedTests,
         success: false,
       };
@@ -436,6 +442,15 @@ export function testConnectivity(
       cleanupAll(resources).then(() => handleResults(new e.ConnectivityTestAbortedError()));
     };
     abortHooks.add(abort);
+    if (options?.timeout && options.timeout > 0) {
+      timeoutId = setTimeout(() => {
+        if (settled || resources.aborted) {
+          return;
+        }
+        resources.aborted = true;
+        cleanupAll(resources).then(() => handleResults(new e.ConnectivityTestTimeoutError()));
+      }, options.timeout);
+    }
 
     const onSuccess = async () => {
       await cleanupAll(resources);
@@ -443,6 +458,7 @@ export function testConnectivity(
         return;
       }
       const results: ConnectivityTestResults = {
+        ...getTestTiming(startTime, timeoutMs),
         success: true,
         failedTests: [],
       };

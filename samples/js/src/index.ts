@@ -44,63 +44,70 @@ function displayPermissionDeniedError() {
 }
 
 function startTest() {
-    const audioOnly = (precallDiv.querySelector('#audioOnlyCheckbox') as HTMLInputElement).checked;
+    audioOnly = (precallDiv.querySelector('#audioOnlyCheckbox') as HTMLInputElement).checked;
     const scalableVideo = (precallDiv.querySelector('#scalableCheckbox') as HTMLInputElement).checked;
     const fullHd = (precallDiv.querySelector('#fullHdCheckbox') as HTMLInputElement).checked;
       
-    const timeoutSelect = precallDiv.querySelector('select');
-    const timeout = Number(timeoutSelect.options[timeoutSelect.selectedIndex].text) * 1000;
-
+    const timeoutInput = precallDiv.querySelector('#timeoutInput') as HTMLInputElement;
+    if (!timeoutInput.checkValidity()) {
+        timeoutInput.reportValidity();
+        return;
+    }
+    const timeoutSeconds = Number(timeoutInput.value);
     const options = {
         audioOnly: audioOnly,
         scalableVideo: scalableVideo,
         fullHd: fullHd,
-        timeout: timeout
+        timeout: timeoutSeconds * 1000
     };
 
     videoNetworkTest = new NetworkTest(OT, sessionInfo, options);
+    const testStartedAt = performance.now();
+    console.log('Network test started', {
+        timeoutSeconds,
+        options
+    });
+    createChart('audio');
+    createChart('video');
+    ConnectivityUI.init(audioOnly);
 
-    videoNetworkTest.testConnectivity()
+    const stopTestBtn = document.getElementById('stop_test') as HTMLButtonElement;
+    const newStopTestBtn = stopTestBtn.cloneNode(true) as HTMLButtonElement;
+    stopTestBtn.parentNode?.replaceChild(newStopTestBtn, stopTestBtn);
+    newStopTestBtn.addEventListener('click', () => {
+        ConnectivityUI.hideStopButton();
+        videoNetworkTest.stop();
+    });
+
+    videoNetworkTest.testConnectivityAndQuality(function updateCallback(stats) {
+        ConnectivityUI.checkToDisplayStopButton();
+        ConnectivityUI.graphIntermediateStats('audio', stats);
+        ConnectivityUI.graphIntermediateStats('video', stats);
+    })
         .then(results => {
-            ConnectivityUI.displayTestConnectivityResults(results);
-            return testQuality();
+            console.log('Network test completed', {
+                elapsedSeconds: (performance.now() - testStartedAt) / 1000,
+                results
+            });
+            ConnectivityUI.displayTestConnectivityResults(results.connectivity);
+            ConnectivityUI.displayTestQualityResults(null, results.quality, results);
         })
         .catch((error: ConnectivityError) => {
-        const hasPermissionError = error.failedTests?.some(
-            (test: FailureCase) => test.error?.name === ErrorNames.PERMISSION_DENIED_ERROR
-        );
-            
+            console.error('Network test failed after seconds:', (performance.now() - testStartedAt) / 1000);
+            const hasPermissionError = (error as Error).name === ErrorNames.PERMISSION_DENIED_ERROR || error.failedTests?.some(
+                (test: FailureCase) => test.error?.name === ErrorNames.PERMISSION_DENIED_ERROR
+            );
+
             if (hasPermissionError) {
                 displayPermissionDeniedError();
             } else {
                 ConnectivityUI.displayTestConnectivityResults(error);
+                ConnectivityUI.displayTestQualityResults(error);
                 ConnectivityUI.showRetryButton();
             }
-            
-            console.error('Connectivity test failed:', error);
-        });
-}
 
-function testQuality() {
-    createChart('audio');
-    createChart('video');
-    ConnectivityUI.init(audioOnly);
-    
-    // Remove existing event listener if any and add new one
-    const stopTestBtn = document.getElementById('stop_test') as HTMLButtonElement;
-    const newStopTestBtn = stopTestBtn.cloneNode(true) as HTMLButtonElement;
-    stopTestBtn.parentNode?.replaceChild(newStopTestBtn, stopTestBtn);
-    
-    newStopTestBtn.addEventListener('click', function stopTestListener() {
-        ConnectivityUI.hideStopButton();
-        videoNetworkTest.stop();
-    });
-    videoNetworkTest.testQuality(function updateCallback(stats) {
-        ConnectivityUI.checkToDisplayStopButton();
-        ConnectivityUI.graphIntermediateStats('audio', stats);
-        ConnectivityUI.graphIntermediateStats('video', stats);
-    }).then(results => ConnectivityUI.displayTestQualityResults(null, results))
-        .catch(error => ConnectivityUI.displayTestQualityResults(error));
+            console.error('Network test failed:', error);
+        });
 }
 
 function retryTest() {

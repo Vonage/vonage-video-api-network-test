@@ -1,4 +1,3 @@
-import isBitrateSteadyState from './isBitrateSteadyState';
 import calculateThroughput from './calculateThroughput';
 import MOSState from './MOSState';
 import { AV } from '../types/stats';
@@ -155,11 +154,6 @@ export default function subscriberMOS(
           mosState.audioScoresLog.push(audioScore);
           mosState.pruneScores();
 
-          // Check if bitrate has reached a steady state, if yes end the test early
-          if (isBitrateSteadyState(mosState.publisherStatsLog)) {
-            mosState.clearInterval();
-            return callback(mosState);
-          }
         }
 
         return null;
