@@ -24,6 +24,6 @@
   },
   "dependencies": {
     "@vonage/video-client-network-test": "../../lib/js",
-    "highcharts": "^9.0.0"
+    "highcharts": "^11.4.9"
   }
 }
