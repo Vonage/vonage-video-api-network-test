@@ -111,10 +111,10 @@ jobs:
               .filter(Number.isInteger),
           ));
           const all = new Set(numbers.flatMap((values) => [...values]));
-          const incomplete = [...all].filter((number) => numbers.some((values) => !values.has(number)));
-          const next = incomplete.length > 0 ? Math.min(...incomplete) : (all.size > 0 ? Math.max(...all) + 1 : 1);
+          const next = all.size > 0 ? Math.max(...all) + 1 : 1;
           console.log(`${prefix}${next}`);
           NODE
+            )
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
