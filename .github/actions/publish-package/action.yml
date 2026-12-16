@@ -15,6 +15,10 @@ inputs:
     description: 'Additional tag to append to the version and use as the dist-tag (e.g., alpha → 1.2.3-alpha). Leave empty to publish the version as-is with the "latest" dist-tag.'
     required: false
     default: ''
+  version:
+    description: 'Resolved package version to publish. Leave empty to calculate from registry state.'
+    required: false
+    default: ''
   node_version:
     description: 'Node.js version to use (e.g. 24.x)'
     required: true
@@ -45,6 +49,7 @@ runs:
             exit 1
           fi
           echo "NODE_AUTH_TOKEN=$GH_PACKAGES_TOKEN" >> "$GITHUB_ENV"
+          echo "//npm.pkg.github.com/:_authToken=$GH_PACKAGES_TOKEN" >> "$HOME/.npmrc"
         fi
 
     - name: Setup Node
@@ -145,22 +150,68 @@ runs:
       shell: bash
       env:
         TAG: ${{ inputs.tag }}
+        TARGET: ${{ inputs.target }}
+        REGISTRY: ${{ inputs.registry }}
+        VERSION: ${{ inputs.version }}
       run: |
+        if [ -n "$VERSION" ]; then
+          npm pkg set version="$VERSION"
+          exit 0
+        fi
+
         PACKAGE_NAME=$(node -p "require('./package.json').name")
         CURRENT_VERSION=$(node -p "require('./package.json').version")
 
-        ALL_VERSIONS=$(npm view "${PACKAGE_NAME}" versions --json 2>/dev/null || echo "[]")
-        ALL_VERSIONS="${ALL_VERSIONS:-[]}"
+        if [ "$REGISTRY" == "github.com" ]; then
+          CURRENT_REGISTRY_URL=https://npm.pkg.github.com
+          OTHER_REGISTRY_URL=https://registry.npmjs.org
+          if [ "$TARGET" == "opentok" ]; then
+            OTHER_PACKAGE_NAME=opentok-network-test-js
+          else
+            OTHER_PACKAGE_NAME="$PACKAGE_NAME"
+          fi
+        else
+          CURRENT_REGISTRY_URL=https://registry.npmjs.org
+          OTHER_REGISTRY_URL=https://npm.pkg.github.com
+          if [ "$TARGET" == "opentok" ]; then
+            OTHER_PACKAGE_NAME=@opentok/opentok-network-test-js
+          else
+            OTHER_PACKAGE_NAME="$PACKAGE_NAME"
+          fi
+        fi
 
-        PRERELEASE_NUM=$(ALL_VERSIONS="$ALL_VERSIONS" BASE_VERSION="$CURRENT_VERSION" TAG_NAME="$TAG" node -e "
-          const raw = JSON.parse(process.env.ALL_VERSIONS);
-          const versions = Array.isArray(raw) ? raw : [raw];
+        CURRENT_VERSIONS=$(npm view "$PACKAGE_NAME" versions --json --registry "$CURRENT_REGISTRY_URL" 2>/dev/null || echo "[]")
+        OTHER_VERSIONS=$(npm view "$OTHER_PACKAGE_NAME" versions --json --registry "$OTHER_REGISTRY_URL" 2>/dev/null || echo "[]")
+        PRERELEASE_NUM=$(CURRENT_VERSIONS="$CURRENT_VERSIONS" OTHER_VERSIONS="$OTHER_VERSIONS" BASE_VERSION="$CURRENT_VERSION" TAG_NAME="$TAG" node -e "
+          const parse = value => {
+            try {
+              const parsed = JSON.parse(value || '[]');
+              return new Set(Array.isArray(parsed) ? parsed : [parsed]);
+            } catch {
+              return new Set();
+            }
+          };
+          const current = parse(process.env.CURRENT_VERSIONS);
+          const other = parse(process.env.OTHER_VERSIONS);
           const prefix = process.env.BASE_VERSION + '-' + process.env.TAG_NAME + '.';
-          const nums = versions
+          const currentNums = [...current]
             .filter(v => v.startsWith(prefix))
             .map(v => parseInt(v.slice(prefix.length), 10))
             .filter(n => !isNaN(n));
-          console.log(nums.length > 0 ? Math.max(...nums) + 1 : 1);
+          const otherNums = [...other]
+            .filter(v => v.startsWith(prefix))
+            .map(v => parseInt(v.slice(prefix.length), 10))
+            .filter(n => !isNaN(n));
+          const missing = [
+            ...currentNums.filter(n => !otherNums.includes(n)),
+            ...otherNums.filter(n => !currentNums.includes(n)),
+          ];
+          if (missing.length > 0) {
+            console.log(Math.min(...missing));
+          } else {
+            const published = [...currentNums, ...otherNums];
+            console.log(published.length > 0 ? Math.max(...published) + 1 : 1);
+          }
         ")
 
         npm pkg set version="${CURRENT_VERSION}-${TAG}.${PRERELEASE_NUM}"
