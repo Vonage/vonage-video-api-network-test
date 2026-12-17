@@ -28,6 +28,12 @@ export class APIConnectivityError extends ConnectivityError {
   }
 }
 
+export class ConnectivityTestTimeoutError extends ConnectivityError {
+  constructor() {
+    super('The connectivity test timed out before it completed.', ErrorNames.CONNECTIVITY_TEST_TIMEOUT);
+  }
+}
+
 /**
  * Session Errors
  */
@@ -133,6 +139,13 @@ export class PublishToSessionNetworkError extends PublishToSessionError {
   }
 }
 
+export class MediaAccessRevokedError extends PublishToSessionError {
+  constructor() {
+    super('Media access was revoked during the connectivity test.',
+      ErrorNames.MEDIA_ACCESS_REVOKED_ERROR);
+  }
+}
+
 /**
  * Subscribing Errors
  */
@@ -149,5 +162,14 @@ export class SubscribeToSessionError extends ConnectivityError {
 export class LoggingServerConnectionError extends ConnectivityError {
   constructor(){
     super('Failed to connect to the Vonage Video API logging server.', ErrorNames.LOGGING_SERVER_CONNECTION_ERROR);
+  }
+}
+
+/**
+ * Test Aborted Error
+ */
+export class ConnectivityTestAbortedError extends ConnectivityError {
+  constructor() {
+    super('The connectivity test was stopped before it finished.', ErrorNames.CONNECTIVITY_TEST_ABORTED);
   }
 }

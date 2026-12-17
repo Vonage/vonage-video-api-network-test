@@ -35,7 +35,11 @@ export enum ErrorNames {
   MEDIA_ACCESS_REVOKED_ERROR = 'MediaAccessRevokedError',
   SUBSCRIBE_TO_SESSION_ERROR = 'SubscribeToSessionError',
   LOGGING_SERVER_CONNECTION_ERROR = 'LoggingServerConnectionError',
+  CONNECTIVITY_TEST_ABORTED = 'ConnectivityTestAbortedError',
+  CONNECTIVITY_TEST_TIMEOUT = 'ConnectivityTestTimeoutError',
   QUALITY_TEST_ERROR = 'QualityTestError',
+  QUALITY_TEST_TIMEOUT = 'QualityTestTimeoutError',
+  WORKFLOW_TEST_TIMEOUT = 'WorkflowTestTimeoutError',
   UNSUPPORTED_BROWSER = 'UnsupportedBrowser',
   SUBSCRIBER_GET_STATS_ERROR = 'SubscriberGetStatsError',
   MISSING_SUBSCRIBER_ERROR = 'MissingSubscriberError',
@@ -46,6 +50,7 @@ export enum ErrorNames {
 
 export enum OTErrorType {
   JS_EXCEPTION = 'JS_EXCEPTION',
+  OT_USER_MEDIA_ACCESS_DENIED = 'OT_USER_MEDIA_ACCESS_DENIED',
   OT_AUTHENTICATION_ERROR = 'OT_AUTHENTICATION_ERROR',
   OT_INVALID_HTTP_STATUS = 'OT_INVALID_HTTP_STATUS',
   OT_CONNECT_FAILED = 'OT_CONNECT_FAILED',

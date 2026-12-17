@@ -16,15 +16,8 @@
           <input id="fullHdCheckbox" type="checkbox"> <label>Full HD</label>
         </span>
         <span>
-          Maximum duration:
-          <select>
-            <option>30</option>
-            <option>25</option>
-            <option>20</option>
-            <option>15</option>
-            <option>10</option>
-            <option>5</option>
-          </select>
+          Test duration (seconds):
+          <input id="timeoutInput" type="number" min="1" step="1" value="30" required>
         </span>
       </div>
       <button>Start test</button>
@@ -49,6 +42,7 @@
         <div id="connection-info" style="margin-top: 10px; display: none;">
           <p style="font-size: 14px; color: #666;">Connection type: <span id="connection-type-live" style="font-weight: 600;"></span></p>
         </div>
+        <p id="test-timing" style="font-size: 14px; color: #666;"></p>
       </div>
       <div>
         <div id="audio">

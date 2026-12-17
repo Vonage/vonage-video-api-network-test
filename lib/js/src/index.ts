@@ -6,18 +6,23 @@
 * Define Network Connectivy class
 */
 
-import { version } from '../package.json';
+import packageJson from '../package.json';
 import { SessionCredentials, InitSessionOptions } from './types/session';
 import { UpdateCallback } from './types/callbacks';
 import {
   testConnectivity,
-  ConnectivityTestResults,
+  stopConnectivityTest,
+  type ConnectivityTestResults,
 } from './testConnectivity';
 import {
   testQuality,
   stopQualityTest,
-  QualityTestResults,
+  type QualityTestResults,
 } from './testQuality';
+import {
+  testConnectivityAndQuality,
+  type NetworkTestWorkflowResults,
+} from './testWorkflow';
 import {
   IncompleteSessionCredentialsError,
   InvalidOnUpdateCallback,
@@ -37,8 +42,9 @@ export interface NetworkTestOptions {
   fullHd?: boolean;
 }
 
-export { QualityTestResults } from './testQuality';
-export { ConnectivityTestResults } from './testConnectivity';
+export type { QualityTestResults } from './testQuality';
+export type { ConnectivityTestResults } from './testConnectivity';
+export type { NetworkTestWorkflowResults } from './testWorkflow';
 
 export default class NetworkTest {
   credentials: SessionCredentials;
@@ -93,8 +99,8 @@ export default class NetworkTest {
     return new OTKLogger({
       sessionId,
       partnerId: applicationId,
-      source: window.location.href,
-      clientVersion: `js-network-test-${version}`,
+      source: `${window.location.origin}${window.location.pathname}`,
+      clientVersion: `js-network-test-${packageJson.version}`,
       name: 'opentok-network-test',
       componentId: 'opentok-network-test',
     }, {
@@ -124,6 +130,22 @@ export default class NetworkTest {
    */
   testQuality(updateCallback?: UpdateCallback): Promise<QualityTestResults> {
     this.otLogging.logEvent({ action: 'testQuality', variation: 'Attempt' });
+    this.validateUpdateCallback(updateCallback);
+    return testQuality(
+      this.OTInstance, this.credentials, this.otLogging, this.options, updateCallback);
+  }
+
+  /**
+   * Runs connectivity and quality checks in sequence under one workflow deadline.
+   */
+  testConnectivityAndQuality(updateCallback?: UpdateCallback): Promise<NetworkTestWorkflowResults> {
+    this.otLogging.logEvent({ action: 'testConnectivityAndQuality', variation: 'Attempt' });
+    this.validateUpdateCallback(updateCallback);
+    return testConnectivityAndQuality(
+      this.OTInstance, this.credentials, this.otLogging, this.options, updateCallback);
+  }
+
+  private validateUpdateCallback(updateCallback?: UpdateCallback) {
     if (updateCallback) {
       if (typeof updateCallback !== 'function' || updateCallback.length !== 1) {
         this.otLogging.logEvent({
@@ -139,8 +161,6 @@ export default class NetworkTest {
         throw new InvalidOnUpdateCallback();
       }
     }
-    return testQuality(
-      this.OTInstance, this.credentials, this.otLogging, this.options, updateCallback);
   }
 
   /**
@@ -150,6 +170,7 @@ export default class NetworkTest {
    * @vonage/video-client-network-test project for details.
    */
   stop() {
+    stopConnectivityTest();
     stopQualityTest();
   }
 }

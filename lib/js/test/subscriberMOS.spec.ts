@@ -79,7 +79,7 @@ describe('subscriberMOS', () => {
     };
 
     capturedIntervalCallback = undefined;
-    setIntervalSpy = spyOn(window, 'setInterval').and.callFake((cb: any) => {
+    setIntervalSpy = spyOn(window as any, 'setInterval').and.callFake((cb: any) => {
       capturedIntervalCallback = cb;
       return 99 as any;
     });
@@ -143,7 +143,7 @@ describe('subscriberMOS', () => {
     ];
     mockSubscriber.getStats.and.callFake((cb: any) => cb(undefined, statsList[callCount++]));
 
-    subscriberMOS(mosState, mockSubscriber, mockPublisher, null, mockCallback);
+    subscriberMOS(mosState, mockSubscriber, mockPublisher, undefined, mockCallback);
     capturedIntervalCallback!();
     await flushPromises();
 
@@ -215,6 +215,21 @@ describe('subscriberMOS', () => {
       mockSubscriber.stream = { videoDimensions: { width: 640, height: 480 } };
     }
 
+    it('does not finish when bitrate becomes steady before the measurement duration', async () => {
+      setupPublisherMock();
+
+      mockSubscriber.getStats.and.callFake((cb: any) => cb(undefined, createSubscriberStat(1000)));
+      subscriberMOS(mosState, mockSubscriber, mockPublisher, undefined, mockCallback);
+
+      for (let i = 0; i < 6; i += 1) {
+        capturedIntervalCallback!();
+        await flushPromises();
+      }
+
+      expect(mockCallback).not.toHaveBeenCalled();
+      expect(mosState.intervalId).toBe(99);
+    });
+
     it('calculates audio score of 1 when totalAudioPackets is zero between samples', async () => {
       setupPublisherMock();
 
@@ -225,7 +240,7 @@ describe('subscriberMOS', () => {
       ];
       mockSubscriber.getStats.and.callFake((cb: any) => cb(undefined, statsList[getStatsCallCount++]));
 
-      subscriberMOS(mosState, mockSubscriber, mockPublisher, null, mockCallback);
+      subscriberMOS(mosState, mockSubscriber, mockPublisher, undefined, mockCallback);
 
       capturedIntervalCallback!();
       await flushPromises();
@@ -248,7 +263,7 @@ describe('subscriberMOS', () => {
       ];
       mockSubscriber.getStats.and.callFake((cb: any) => cb(undefined, statsList[getStatsCallCount++]));
 
-      subscriberMOS(mosState, mockSubscriber, mockPublisher, null, mockCallback);
+      subscriberMOS(mosState, mockSubscriber, mockPublisher, undefined, mockCallback);
 
       capturedIntervalCallback!();
       await flushPromises();
