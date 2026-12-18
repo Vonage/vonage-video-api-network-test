@@ -296,6 +296,7 @@ describe('NetworkTest', () => {
         const realInitSession = OT.initSession;
         const mockPublisher = createMockMedia();
         let session: any;
+        let publisherOptions: any;
         mockAvailableDevices(OT);
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           session = realInitSession(applicationId, sessionId);
@@ -304,6 +305,7 @@ describe('NetworkTest', () => {
           return session;
         });
         spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
+          publisherOptions = options;
           setTimeout(() => callback(undefined), 0);
           return mockPublisher;
         }) as any);
@@ -312,6 +314,7 @@ describe('NetworkTest', () => {
           .catch((results: ConnectivityTestResults) => {
             expect(results.failedTests.map(f => f.error.name))
               .toContain(ErrorNames.PUBLISH_TO_SESSION_PERMISSION_OR_TIMEOUT_ERROR);
+            expect(publisherOptions.autoRetry).toBe(false);
             expect(mockPublisher.destroy.promise).toHaveBeenCalledTimes(1);
             expect(session.disconnect).toHaveBeenCalled();
             done();
@@ -913,6 +916,7 @@ describe('NetworkTest', () => {
       it('results in a failed test if OT.initPublisher() returns an error', (done) => {
         const realInitSession = OT.initSession;
         const realGetDevices = (OT as any).getDevices;
+        let publisherOptions: any;
         spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
           const session = realInitSession(applicationId, sessionId);
           spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
@@ -928,6 +932,7 @@ describe('NetworkTest', () => {
           realGetDevices(callbackFn);
         });
         spyOn(OT, 'initPublisher').and.callFake(((target: any, options: any, callback: any) => {
+          publisherOptions = options;
           callback(new Error());
           return { on: jasmine.createSpy('on') };
         }) as any);
@@ -936,6 +941,7 @@ describe('NetworkTest', () => {
           .then(() => done.fail('Expected testQuality to reject'))
           .catch((error?: QualityTestError) => {
             expect(error?.name).toBe(ErrorNames.INIT_PUBLISHER_ERROR);
+            expect(publisherOptions.autoRetry).toBe(false);
             done();
           });
       }, 15000);

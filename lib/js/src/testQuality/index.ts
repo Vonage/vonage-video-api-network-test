@@ -206,6 +206,7 @@ function publishAndSubscribe(
             height: '100%',
             insertMode: 'append',
             showControls: false,
+            autoRetry: false,
           };
           if (options && options.audioSource) {
             publisherOptions.audioSource = options.audioSource;
