@@ -423,7 +423,7 @@ index 64e5c66..16bcd7c 100644
      "@types/node": "^26.6.4",
      "@typescript-eslint/eslint-plugin": "^7.6.0",
      "@typescript-eslint/parser": "^7.6.0",
--    "@vonage/client-sdk-video": "^2.36.0",
+-    "@vonage/client-sdk-video": "^2.36.2",
 -    "@vonage/server-sdk": "^3.31.1",
      "dotenv": "^17.0.0",
      "eslint": "^8.44.0",
@@ -825,10 +825,11 @@ index 55bbfa0..d62e407 100644
            spyOn(session.connect, 'promise').and.returnValue(Promise.resolve(session));
            spyOn(session as any, 'disconnect').and.callFake(() => {
              setTimeout(() => {
-@@ -913,8 +915,8 @@ describe('NetworkTest', () => {
+@@ -913,9 +915,9 @@ describe('NetworkTest', () => {
        it('results in a failed test if OT.initPublisher() returns an error', (done) => {
          const realInitSession = OT.initSession;
          const realGetDevices = (OT as any).getDevices;
+         let publisherOptions: any;
 -        spyOn(OT, 'initSession').and.callFake((applicationId, sessionId) => {
 -          const session = realInitSession(applicationId, sessionId);
 +        spyOn(OT, 'initSession').and.callFake((apiKey, sessionId) => {
