@@ -233,6 +233,7 @@ async function checkCreateLocalPublisher(
     insertMode: 'append',
     showControls: false,
     scalableVideo: false,
+    autoRetry: false,
   };
   if (options && options.audioSource) {
     publisherOptions.audioSource = options.audioSource;
